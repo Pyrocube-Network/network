@@ -40,6 +40,9 @@ import net.pyrocube.core.pump.chunk.PumpSection;
  *       PumpChunkHooks} to supply or consume them.
  *   <li>The chunk's tag data is the custom data block (§5.6). The {@code InhabitedTime} tag, the
  *       name vanilla uses, is lifted into the header field and restored on load.
+ *   <li>Every save stamps {@code LastUpdate} (the instance's world age, as Anvil does) into the
+ *       custom data. It is metadata of the file, not a chunk tag: it is not restored into the tag
+ *       handler on load.
  *   <li>Heightmaps are stored with the 9 bit element size of the format, so they are omitted for
  *       dimensions taller than 511 blocks and recomputed by Minestom on demand.
  * </ul>
@@ -47,6 +50,9 @@ import net.pyrocube.core.pump.chunk.PumpSection;
 public final class MinestomChunkMapper {
     /** Name of the chunk tag mirrored by the {@code inhabited_time} header field. */
     public static final String INHABITED_TIME_TAG = "InhabitedTime";
+
+    /** Custom data key holding the world age of the last save, the name Anvil uses. */
+    public static final String LAST_UPDATE_KEY = "LastUpdate";
 
     private static final int LIGHT_BYTES = PumpFormat.LIGHT_BYTES;
     private static final String WORLD_SURFACE = Heightmap.Type.WORLD_SURFACE.name();
@@ -119,7 +125,11 @@ public final class MinestomChunkMapper {
         if (tags.get(INHABITED_TIME_TAG) != null) {
             tags = CompoundBinaryTag.builder().put(tags).remove(INHABITED_TIME_TAG).build();
         }
-        if (!tags.isEmpty()) out.customData(tags);
+        out.customData(
+                CompoundBinaryTag.builder()
+                        .put(tags)
+                        .putLong(LAST_UPDATE_KEY, instance.getWorldAge())
+                        .build());
         return out.build();
     }
 
@@ -139,14 +149,13 @@ public final class MinestomChunkMapper {
         final int single = palette.singleValue();
         if (single != -1) return Biomes.uniform(single);
         final byte[] cells = new byte[PumpFormat.SECTION_BIOMES];
-        palette.getAll(
-                (x, y, z, value) -> {
-                    if (value < 0 || value > 0xFF) {
-                        throw new IllegalStateException(
-                                "Biome id " + value + " does not fit the u8 of the PUMP format");
-                    }
-                    cells[PumpFormat.biomeIndex(x, y, z)] = (byte) value;
-                });
+        palette.getAll((x, y, z, value) -> {
+            if (value < 0 || value > 0xFF) {
+                throw new IllegalStateException(
+                        "Biome id " + value + " does not fit the u8 of the PUMP format");
+            }
+            cells[PumpFormat.biomeIndex(x, y, z)] = (byte) value;
+        });
         return Biomes.of(cells);
     }
 
@@ -241,13 +250,12 @@ public final class MinestomChunkMapper {
                         .fill(usableBiome(biomeRegistry, known, biomes.uniformBiome(), plains));
             } else {
                 section.biomePalette()
-                        .setAll(
-                                (x, y, z) ->
-                                        usableBiome(
-                                                biomeRegistry,
-                                                known,
-                                                biomes.get(PumpFormat.biomeIndex(x, y, z)),
-                                                plains));
+                        .setAll((x, y, z) ->
+                                usableBiome(
+                                        biomeRegistry,
+                                        known,
+                                        biomes.get(PumpFormat.biomeIndex(x, y, z)),
+                                        plains));
             }
 
             if (stored.blockLight() != null) section.setBlockLight(stored.blockLight().clone());
@@ -275,7 +283,7 @@ public final class MinestomChunkMapper {
         }
 
         final CompoundBinaryTag.Builder tags = CompoundBinaryTag.builder();
-        if (data.customData() != null) tags.put(data.customData());
+        if (data.customData() != null) tags.put(data.customData()).remove(LAST_UPDATE_KEY);
         if (data.inhabitedTime() != 0) tags.putLong(INHABITED_TIME_TAG, data.inhabitedTime());
         final CompoundBinaryTag content = tags.build();
         if (!content.isEmpty()) chunk.tagHandler().updateContent(content);

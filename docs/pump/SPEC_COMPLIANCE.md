@@ -21,8 +21,8 @@ the specification is silent or ambiguous together with the reading that was impl
 | 4.1 | 12 byte frame header, ≤ 64 MiB, `byte_length` > 12, exact decompressed size, checksum | `ChunkFrame` | `ChunkFrameTest` (all rejection cases) |
 | 4.2 | Zstandard (RFC 8878) frame | `ZstdCodec` (zstd-jni) | `ZstdCodecTest`, `GoldenFormatTest` (frame magic) |
 | 4.3 | XXH64, seed 0, abort on mismatch | `XXH64`, `ChunkFrame.decode` | `XXH64Test` (published vectors and a Zstandard checksum oracle) |
-| 5.1 | 31 byte header, magic, version 1, position match, status 0–9, reserved flags zero | `PchkCodec` | `headerLayoutMatchesSpecOffsets`, `rejectsBadHeader`, `rejectsPositionMismatch`, `GoldenFormatTest` |
-| 5.2 | heightmaps in flag order, 37 words | `PchkCodec`, `Heightmaps` | `HeightmapsTest` (see [layout](#heightmap-layout)) |
+| 5.1 | 31 byte header, magic, version 1, position match, status 0–9, reserved flags zero | `PchkCodec` | `headerLayoutMatchesSpecOffsets`, `rejectsBadHeader`, `rejectsPositionMismatch`, `GoldenFormatTest` (see [reserved flags](#reserved-flag-bits-and-pumpkin)) |
+| 5.2 | heightmaps in flag order, 37 words | `PchkCodec`, `Heightmaps` | `HeightmapsTest`, `GoldenFormatTest.heightmapWordsFollowMinecraftsLayout` (see [layout](#heightmap-layout), which deviates from the prose) |
 | 5.3 | ≤ 256 sections, ascending Y from `min_section_y` | `PchkCodec` | `maxSectionsRoundTrips`, `rejectsTooManySections` |
 | 5.3.2 | block modes 0/1/2, palette 1–256, indices < length, counts sum 4096 | `PchkCodec.writeBlocks/readBlocks` | `sectionEncodingsPickTheCompactMode`, `exactly256DistinctStatesStayIndexed`, `rejectsBadBlockPalettes` |
 | 5.3.3 | biome modes 0/1, palette 1–64, 64 direct ids | `PchkCodec.writeBiomes/readBiomes` | `rejectsBadBiomePalette`, round trips |
@@ -46,22 +46,55 @@ likely they are to matter when exchanging files with another implementation.
 
 ### Heightmap layout
 
+**This is the one place where the implementation does not follow the prose of the specification.**
+
 §5.2 says each heightmap is 37 `i64` words holding 256 nine-bit values "packed continuously",
-that this is 2304 bits = 36 words and that the array is "padded to 37 entries to maintain direct
-parity with Minecraft's heightmap structures". Minecraft's own layout stores seven 9-bit values per
-long without straddling and also needs 37 longs, so "37" could come from either layout.
+that this is 2304 bits = 36 words, and that the array is "padded to 37 entries to maintain direct
+parity with Minecraft's heightmap structures". Read literally that is one bit stream: element `i` in
+bits `[9i, 9i+9)`, so some elements straddle two words, and the 37th word is padding.
 
-**Implemented:** the normative text. Element `i` occupies bits `[9i, 9i+9)` of the little-endian
-bit stream formed by the words, the 37th word is zero padding and is ignored on read
-(`Heightmaps.pack/unpack`). The Anvil transcoder and the Minestom mapper convert to and from
-Minecraft's layout (`Heightmaps.packVanilla/unpackVanilla`).
+Minecraft's own structure (the `Heightmaps` long arrays of a chunk, which §5.2 says to keep parity
+with) does something different: seven 9-bit values per `long`, never straddling, bit 63 unused. That
+also needs exactly 37 longs (⌈256 / 7⌉), and the remark "padded to 37" is true of it too (the
+continuous layout needs only 36). The reference implementation, Pumpkin, writes Minecraft's longs
+verbatim (commit `0b320e8` of 2026-12-06, `pumpkin-world/src/chunk/format/mod.rs`, which puts the
+chunk's `LongArray` into the payload as is).
 
-If a peer implementation copies Minecraft's longs verbatim, its heightmaps will decode to wrong
-values here (chunks still load, but the heightmaps Minestom then uses would be wrong), so verify
-this first when interoperating. Switching layouts is a change confined to `Heightmaps.pack/unpack`.
+**Implemented: Minecraft's layout.** Element `i` is in word `i / 7`, bits `[9 * (i % 7), +9)`, bit 63
+is zero when writing and ignored when reading, and word 36 holds elements 252 to 255. Reasons:
+
+* it is what the reference implementation writes, so files exchange with it. The literal reading
+  would decode its heightmaps to wrong values (chunks would still load, but the heightmaps Minestom
+  then uses would be wrong);
+* it is what the spec says to be at parity with, so a vanilla `LongArray` is copied in and out
+  without repacking (the Anvil transcoder and the Minestom mapper use `Heightmaps.packVanilla` /
+  `unpackVanilla`, which is now the identical code for 9 bits);
+* the "37" only makes sense for this layout.
+
+The cost: a file written by an implementation that follows the prose literally will have wrong
+heightmaps here, and the reverse. Nothing else in a chunk is affected and checksums still pass, so
+the failure is silent. The conflict should be raised with the specification authors; switching is
+a change confined to `Heightmaps.pack` / `unpack`. `GoldenFormatTest.heightmapWordsFollowMinecraftsLayout`
+pins the bytes, `HeightmapsTest` the algorithm, and [FORMAT.md](FORMAT.md#42-heightmaps) shows an example.
+
+Files written by earlier revisions of this module used the continuous layout. They load without error
+but their heightmaps are wrong; load and save them again after regenerating the heightmaps, or
+convert through Anvil.
 
 Related details the text does not give: element order is `x + z * 16`; the value is the height of
 the highest matching block above the world's bottom plus one (Minecraft's convention).
+
+### Reserved flag bits and Pumpkin
+
+§5.1 requires bits 5 to 7 of `flags` to be zero. Pumpkin sets bit 5 (`1 << 5`) on chunks that carry
+"unmodeled Anvil root tags" it keeps for lossless Anvil round trips, so those chunks are not valid
+under the specification text. This implementation follows the text: `PchkCodec` rejects them with
+`PumpCorruptException("Reserved chunk flag bits set: 0x…")`, so such a chunk reads as corrupt
+(`CorruptChunkPolicy` applies) instead of being silently misread. Chunks Pumpkin writes without
+preserved tags are unaffected. Making the reader tolerant (ignore bit 5, preserve nothing) would be a
+one line change in `PchkCodec.decode`; it was not done because the bit's payload is undefined and the
+specification says to refuse. The custom data block (flag `0x10`, §5.6) is the specified place for
+such data, and is what this module's own converter uses.
 
 ### Nameless NBT
 
@@ -126,7 +159,28 @@ value as opaque.
 
 * Single-writer file lock, `Durability.DEFERRED` for restartable bulk jobs (non-conforming for live
   worlds, documented as such).
-* Multithreaded storage, batching, asynchronous API, open file LRU.
+* Multithreaded storage, batching, asynchronous API, open file LRU, and a lifecycle gate: `close()`
+  waits for running operations and later calls fail with a `PumpException` instead of racing the
+  files being closed (`Gate`, `PumpOptions.closeTimeout`). `PumpStorage.deleteAll` removes many
+  chunks with one commit per region.
+* **Level and data storage** (the `level.dat` equivalent): `level.pdat` and named compounds in
+  `PDAT` files, atomic replacement with a backup, `session.lock`. Specified in
+  [LEVEL.md](LEVEL.md). The files live beside the `region` directory, never inside it, and no
+  clause of the specification is touched.
+* A `LastUpdate` entry in the custom data of every chunk the Minestom loader saves (the world age, as
+  Anvil's `LastUpdate`), see [ANVIL_PARITY.md](ANVIL_PARITY.md).
+* **Custom blocks and entities.** Machines are block entities (§5.5) and need nothing new. Persisted
+  entities (mobs, NPCs) are two lists of compounds in the custom data (§5.6) under the keys
+  `pump:entities` and `pump:pending_entities`, committed with the chunk. The specification defines no
+  entity storage; using the custom data block it requires every implementation to preserve touches no
+  clause. Specified in [FORMAT.md §4.5](FORMAT.md#45-custom-blocks-and-entities), used as described in
+  [CUSTOM_CONTENT.md](CUSTOM_CONTENT.md).
+* **Upkeep** ([OPERATIONS.md](OPERATIONS.md)): `verify` and `compact` (compaction rewrites a region
+  with its chunks contiguous, producing an ordinary file that `open` and every reader accept), a
+  consistent hot copy of region files (`copyTo` under the commit lock), skipping a save when the new
+  payload equals the stored frame, saving on unload, and a data version migrator in the loader. None
+  of them changes what a conforming reader finds on disk.
+* `playerdata/<uuid>.pdat`: `PDAT` files, one per player, beside the dimensions.
 * The Minestom loader, hooks and policies; the Anvil converters and CLI.
 * Anvil entity and point-of-interest regions. The specification defines no storage for them, so each
   chunk's entry is kept in its custom data (§5.6, which requires readers to preserve it) under the
@@ -136,5 +190,8 @@ value as opaque.
 ## Not implemented
 
 * LZ4 Anvil chunks, writing Anvil chunks over 255 sectors.
-* Instance-level persistence (`level.dat` equivalent): the specification does not define one.
+* Anything the specification does not define and [LEVEL.md](LEVEL.md#9-limits-and-non-goals) or
+  [CUSTOM_CONTENT.md](CUSTOM_CONTENT.md) do not cover: players and game rules have no storage model
+  here, and entities are stored only for the kinds that have an `EntityCodec`.
+* A tolerant mode for Pumpkin's reserved flag bit 5 (see above).
 * Heightmaps for dimensions taller than 511 blocks (the format's elements are 9 bits).

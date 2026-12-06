@@ -1,3 +1,5 @@
+import org.gradle.api.tasks.testing.logging.TestExceptionFormat
+
 plugins {
     id("java-library")
     alias(libs.plugins.spotless)
@@ -7,18 +9,22 @@ repositories {
     mavenCentral()
 }
 
-configure<JavaPluginExtension> {
-    toolchain.languageVersion.set(JavaLanguageVersion.of(25))
+// version.<module> in gradle.properties sets the version of a module, "dev" when absent.
+version = providers.gradleProperty("version.${project.name}").orElse("dev").get()
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(25)
 }
 
-configure<com.diffplug.gradle.spotless.SpotlessExtension> {
+// Formatting is checked by `check` (so `build`); run `./gradlew spotlessApply` to fix it.
+spotless {
     java {
         target("src/main/java/**/*.java")
 
         expandWildcardImports()
         forbidModuleImports()
 
-        googleJavaFormat("1.36.1").aosp()
+        googleJavaFormat(libs.versions.googleJavaFormat.get()).aosp()
 
         removeUnusedImports()
         trimTrailingWhitespace()
@@ -26,11 +32,23 @@ configure<com.diffplug.gradle.spotless.SpotlessExtension> {
     }
 }
 
+dependencies {
+    testImplementation(platform(libs.junitBom))
+    testImplementation(libs.junitJupiter)
+    testRuntimeOnly(libs.junitLauncher)
+}
+
 tasks.withType<JavaCompile>().configureEach {
     options.encoding = "UTF-8"
     options.compilerArgs.addAll(listOf("-Xlint:unchecked", "-Xlint:deprecation"))
 }
 
-tasks.named("compileJava") {
-    dependsOn("spotlessCheck")
+tasks.withType<Test>().configureEach {
+    useJUnitPlatform()
+    // zstd-jni (the world storage) loads a native library, which JDK 24+ warns about otherwise
+    jvmArgs("--enable-native-access=ALL-UNNAMED")
+    testLogging {
+        events("failed")
+        exceptionFormat = TestExceptionFormat.FULL
+    }
 }

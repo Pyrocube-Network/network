@@ -78,7 +78,13 @@ smaller than in section 1 and the two sections' sizes are not comparable. Anvil 
 
 ## Caveats
 
+* **The Linear columns and rows are historical.** No Linear library is a dependency of the build and the
+  test sources no longer write or load Linear files, so `FormatComparisonPerfTest` (`pumpVsAnvil`,
+  `minestomLoaders`) measures PUMP and Anvil only and its report has just those columns. The Linear numbers
+  above come from an earlier run on the same machine; the PUMP and Anvil rows reproduce (a rerun on Minestom
+  2026.12.05a and zstd-jni 1.6.0 gave the same picture: PUMP 7,796 KiB against Anvil 9,940 KiB, writes of 226
+  against 655 ms on one thread, cold reads of 0.2 against 2.8 ms).
 * Single machine, single run of the suite, synthetic terrain: treat differences under about 20% as noise.
 * Real worlds have more varied chunks than the synthetic terrain, which shifts sizes and compression times.
-* `AnvilLoader(Path)` is deprecated for removal in this Minestom version, the test still uses it for the
-  baseline.
+* The Anvil baseline is Minestom's `AnvilLoader`, created with the dimension key (the constructor without
+  it is deprecated for removal).

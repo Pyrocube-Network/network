@@ -11,6 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import net.kyori.adventure.nbt.BinaryTagTypes;
 import net.kyori.adventure.nbt.CompoundBinaryTag;
 import net.kyori.adventure.nbt.ListBinaryTag;
@@ -19,6 +20,8 @@ import net.pyrocube.core.pump.PumpCorruptException;
 import net.pyrocube.core.pump.chunk.ChunkStatus;
 import net.pyrocube.core.pump.chunk.Heightmaps;
 import net.pyrocube.core.pump.chunk.PumpChunk;
+import net.pyrocube.core.pump.entity.ChunkEntities;
+import net.pyrocube.core.pump.entity.PumpEntity;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -38,6 +41,34 @@ class AnvilTranscoderTest {
             assertEquals(List.of(), back.warnings());
             assertEquals(chunk, back.value(), "seed " + i);
         }
+    }
+
+    @Test
+    void persistedEntitiesSurviveTheTripThroughAnvil() throws Exception {
+        final PumpChunk plain = AnvilFixtures.validChunk(0, 0, 1);
+        final CompoundBinaryTag entity =
+                new PumpEntity(
+                                "pyrocube:banker",
+                                UUID.fromString("01234567-89ab-cdef-fedc-ba9876543210"),
+                                1.5,
+                                70,
+                                2.5,
+                                90f,
+                                0f,
+                                null,
+                                CompoundBinaryTag.builder().putInt("gold", 42).build())
+                        .toNbt();
+        final PumpChunk chunk =
+                plain.toBuilder()
+                        .customData(
+                                ChunkEntities.write(
+                                        plain.customData(), List.of(entity), List.of(entity)))
+                        .build();
+
+        final CompoundBinaryTag anvil = transcoder.toAnvil(chunk).value();
+        final PumpChunk back = transcoder.toPump(anvil).value();
+        assertEquals(chunk, back);
+        assertEquals(2, ChunkEntities.read(back.customData()).size());
     }
 
     @Test

@@ -605,14 +605,97 @@ public final class PumpRegionFile implements AutoCloseable {
     }
 
     private byte[] serializeHeader() {
+        return serializeHeader(offsets, lengths);
+    }
+
+    private byte[] serializeHeader(int[] tableOffsets, int[] tableLengths) {
         final byte[] header = new byte[PumpFormat.HEADER_BYTES];
         System.arraycopy(superblock, 0, header, 0, superblock.length);
         for (int i = 0; i < PumpFormat.CHUNK_COUNT; i++) {
             final int at = PumpFormat.LOCATION_TABLE_OFFSET + i * PumpFormat.CHUNK_ENTRY_BYTES;
-            INT.set(header, at, offsets[i]);
-            INT.set(header, at + 4, lengths[i]);
+            INT.set(header, at, tableOffsets[i]);
+            INT.set(header, at + 4, tableLengths[i]);
         }
         return header;
+    }
+
+    /**
+     * Copies the file as it is committed right now into {@code target}, which must not exist, and
+     * flushes the copy. Safe while other threads write: header commits are held off for the
+     * duration, so the copied table only references frames that were completely written, and a
+     * writer that is still filling free sectors only leaves unreferenced bytes in the copy. Works
+     * on a read-only region too.
+     *
+     * @return the size of the copy in bytes
+     */
+    public long copyTo(Path target) throws IOException {
+        commitLock.lock();
+        try {
+            ensureOpen();
+            final long size = channel.size();
+            try (FileChannel out =
+                    FileChannel.open(
+                            target, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)) {
+                long position = 0;
+                while (position < size)
+                    position += channel.transferTo(position, size - position, out);
+                out.force(true);
+            }
+            return size;
+        } finally {
+            commitLock.unlock();
+        }
+    }
+
+    /**
+     * Writes a defragmented copy into {@code target}, which must not exist: the frames of the
+     * stored chunks back to back right after the header, in slot order, so that no free sector is
+     * left between them. The frames are copied as they are, not decompressed. Slots in {@code drop}
+     * are left out, and so are slots with an invalid location entry, which must be in {@code drop}
+     * too (the caller decides to give them up). The copy is flushed.
+     *
+     * @return the number of chunks in the copy
+     * @throws PumpCorruptException if a slot with an invalid location entry is not in {@code drop}
+     */
+    public int compactTo(Path target, BitSet drop) throws IOException {
+        commitLock.lock();
+        final long stamp = lock.readLock();
+        try {
+            ensureOpen();
+            final int[] newOffsets = new int[PumpFormat.CHUNK_COUNT];
+            final int[] newLengths = new int[PumpFormat.CHUNK_COUNT];
+            int next = PumpFormat.HEADER_SECTORS;
+            int kept = 0;
+            try (FileChannel out =
+                    FileChannel.open(
+                            target, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)) {
+                for (int i = 0; i < PumpFormat.CHUNK_COUNT; i++) {
+                    if (offsets[i] == 0) continue;
+                    if (damaged.get(i) && !drop.get(i)) {
+                        throw new PumpCorruptException(
+                                describe() + " slot " + i + " is damaged and was not dropped");
+                    }
+                    if (drop.get(i) || damaged.get(i)) continue;
+                    final byte[] frame = new byte[lengths[i]];
+                    readFully(frame, (offsets[i] & 0xFFFFFFFFL) * PumpFormat.SECTOR_SIZE);
+                    final int sectors = PumpFormat.sectorsFor(frame.length);
+                    final byte[] padded =
+                            java.util.Arrays.copyOf(frame, sectors * PumpFormat.SECTOR_SIZE);
+                    out.write(ByteBuffer.wrap(padded), (long) next * PumpFormat.SECTOR_SIZE);
+                    newOffsets[i] = next;
+                    newLengths[i] = frame.length;
+                    next += sectors;
+                    kept++;
+                }
+                final byte[] header = serializeHeader(newOffsets, newLengths);
+                out.write(ByteBuffer.wrap(header), 0);
+                out.force(true);
+            }
+            return kept;
+        } finally {
+            lock.unlockRead(stamp);
+            commitLock.unlock();
+        }
     }
 
     /** Issues a flush barrier for everything written so far. */

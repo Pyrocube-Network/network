@@ -1,16 +1,8 @@
 import com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar
-import org.gradle.kotlin.dsl.named
 
 plugins {
     id("network.java-common")
     alias(libs.plugins.shadow)
-}
-
-val projectKey = "version.${project.name}"
-if (project.hasProperty(projectKey)) {
-    project.version = project.property(projectKey).toString()
-} else {
-    project.version = "dev"
 }
 
 repositories {
@@ -21,8 +13,10 @@ repositories {
 
 dependencies {
     compileOnly(libs.velocityApi)
+    // core:api drags Minestom in, and core:internal is the runtime of the Minestom servers (their
+    // logback.xml, the world storage): neither belongs in a Velocity plugin jar. When the plugin
+    // needs shared code, split it out of core:api rather than bundling Minestom.
     compileOnly(project(":core:api"))
-    runtimeOnly(project(":core:internal"))
 }
 
 tasks.named<ShadowJar>("shadowJar") {

@@ -81,6 +81,28 @@ execution units zstd saturates).
   it is dominated by creating native Zstd contexts and varies a lot, it says nothing about steady
   state and is not tracked.
 
+### Skipping unchanged chunks
+
+`PumpStorage.isUnchanged` (used by the loader's `skipUnchanged`, see [OPERATIONS.md](OPERATIONS.md))
+encodes the chunk without compressing it, reads the stored frame and compares length and checksum.
+1 024 terrain chunks (24 sections), identical to what is stored, same machine and storage as above,
+steady state after warm-up:
+
+| Operation (1 024 chunks) | time | notes |
+|---|---:|---|
+| `isUnchanged`, one thread, one chunk at a time | about 46 ms (22 000 chunks/s) | all 1 024 reported unchanged |
+| `writeAll`, parallel compression, one commit | about 42 ms (24 000 chunks/s) | for comparison |
+
+* The check is not free: a chunk that **did** change pays about 45 µs more before it is written.
+* On a batch save the check runs inside the parallel snapshot step, so it uses all cores like the
+  write does. The comparison above is one thread against all cores, it is not a speed-up claim.
+* What skipping saves is the compression, the commit with its two flush barriers per region, and the
+  bytes written to the disk, which here is a RAM-backed or fast disk where the barriers are cheap
+  (see "Region storage"). The saving grows with slower storage and with the share of unchanged
+  chunks, which in a real world is most of them: an autosave of a mostly idle world then writes only
+  what players touched.
+* Measured through a throwaway test, not tracked by the suite; numbers vary by 10–20 % between runs.
+
 ### Concurrent readers on one storage
 
 Each thread reads a stripe of the 1 024 chunks, eight passes, every chunk checksummed.
@@ -133,6 +155,32 @@ blocked by commits or flush barriers.
 The chunks in this test are the simple generator output of a Minestom instance (mostly uniform
 sections), so the snapshot cost is optimistic; populate is the most expensive step of a load
 because `Palette.setAll` visits every block of non-uniform sections.
+
+### After the level storage and gate changes
+
+The lifecycle gate (one atomic add to enter and one to leave every operation), the heightmap layout
+change, the `LastUpdate` stamp on chunks saved through the Minestom loader and the level files were
+added after the numbers above. `PumpPerformanceTest` was run once before and three times after on the
+same machine (the JVM build differed: 25.0.5.1 before, 25.0.3 after):
+
+| Metric (chunks/s) | before | after (3 runs) |
+|---|---|---|
+| `read()`, 1 thread | 10,642 | 10,656 / 10,271 / 10,171 |
+| concurrent readers, 1 thread | 10,703 | 10,376 / 10,163 / 10,462 |
+| concurrent readers, 8 threads | 46,873 | 47,503 / 49,739 / 50,579 |
+| concurrent readers, 16 threads | 57,634 | 44,954 / 59,382 / 58,669 |
+| `writeAll`, STRICT | 19,885 | 20,278 / 18,011 / 17,925 |
+| Chunk → PumpChunk (Minestom snapshot) | 32,228 | 31,480 |
+| `saveChunks` (Minestom, 256 chunks) | 81,396 | 76,724 |
+| `loadChunk` end to end | 22,579 | 22,467 |
+
+No change beyond run to run noise is visible; the gate's cost is far below the ~100 µs of one chunk
+read. Two rows of the table in *Region storage* are not stable at all and should not be compared:
+`readAll()` with 16 tasks measured 44,492 before and 46,237 / 20,460 / 22,503 after, and `open +
+readAll()` 14,920 before and 26,746 / 44,964 / 54,436 after, which is a factor 2 to 3 between
+identical runs (JIT and GC ordering inside the suite). The `LastUpdate` stamp makes every chunk saved
+by the loader carry a few dozen bytes more custom data, which is why `saveChunks` is a few percent
+lower, within the noise of that row.
 
 ## Tuning
 

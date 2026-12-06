@@ -13,11 +13,14 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 import net.kyori.adventure.nbt.CompoundBinaryTag;
 import net.minestom.server.MinecraftServer;
 import net.minestom.server.coordinate.Pos;
 import net.minestom.server.instance.Chunk;
 import net.minestom.server.instance.InstanceContainer;
+import net.minestom.server.instance.Weather;
+import net.minestom.server.instance.WorldBorder;
 import net.minestom.server.instance.block.Block;
 import net.minestom.server.instance.block.BlockHandler;
 import net.minestom.server.tag.Tag;
@@ -26,6 +29,7 @@ import net.minestom.server.world.biome.Biome;
 import net.pyrocube.core.pump.PumpFormat;
 import net.pyrocube.core.pump.chunk.ChunkStatus;
 import net.pyrocube.core.pump.chunk.PumpChunk;
+import net.pyrocube.core.pump.level.LevelData;
 import net.pyrocube.core.pump.region.PumpStorage;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -158,6 +162,7 @@ class PumpChunkLoaderTest {
             final Chunk chunk = instance.loadChunk(2, 3).join();
             instance.setBlock(33, 60, 50, Block.CHEST.withNbt(CompoundBinaryTag.builder().putInt("a", 1).build()));
             instance.getChunk(2, 3).setTag(Tag.Long("InhabitedTime"), 99L);
+            instance.setWorldAge(777L);
             loader.saveChunk(chunk);
 
             final PumpChunk stored = loader.storage().read(2, 3);
@@ -166,7 +171,10 @@ class PumpChunkLoaderTest {
             assertEquals(chunk.getMinSection(), stored.minSectionY());
             assertEquals(chunk.getMaxSection() - chunk.getMinSection(), stored.sections().size());
             assertEquals(99L, stored.inhabitedTime());
-            assertNull(stored.customData(), "InhabitedTime is lifted into the header");
+            // InhabitedTime is lifted into the header, only the LastUpdate stamp is left over
+            assertEquals(
+                    CompoundBinaryTag.builder().putLong("LastUpdate", 777L).build(),
+                    stored.customData());
             assertNotNull(stored.worldSurface());
             assertNotNull(stored.motionBlocking());
             assertNull(stored.motionBlockingNoLeaves());
@@ -399,5 +407,180 @@ class PumpChunkLoaderTest {
             assertEquals("pyrocube:machine", furnace.handler().getKey().asString());
             assertEquals(7, furnace.nbt().getInt("fuel"));
         }
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // Level data
+    // ---------------------------------------------------------------------------------------
+
+    private Path levelFile() {
+        return world.resolve("dimensions/minecraft/overworld/level.pdat");
+    }
+
+    private static InstanceContainer instanceOf(PumpChunkLoader loader) {
+        return MinecraftServer.getInstanceManager()
+                .createInstanceContainer(DimensionType.OVERWORLD, loader);
+    }
+
+    @Test
+    void aNeverSavedWorldLeavesTheInstanceAlone() throws Exception {
+        try (PumpChunkLoader loader = loader(world)) {
+            final InstanceContainer instance = instanceOf(loader);
+            assertEquals(0L, instance.getWorldAge());
+            assertEquals(Weather.CLEAR, instance.getWeather());
+            assertFalse(Files.exists(levelFile()), "loading never creates files");
+        }
+    }
+
+    @Test
+    void levelDataSurvivesARestart() throws Exception {
+        final Tag<String> owner = Tag.String("owner");
+        final WorldBorder border = new WorldBorder(2048, 12, -30, 9, 21, 5000);
+        final long clockTime;
+        try (PumpChunkLoader first = loader(world)) {
+            final InstanceContainer instance = instanceOf(first);
+            instance.setWorldAge(123_456L);
+            instance.setHashedSeed(987_654_321L);
+            instance.setWeather(new Weather(0.75f, 0.5f), 1);
+            instance.setWorldBorder(border);
+            instance.setTag(owner, "pyrocube");
+            instance.defaultClock().time(18_000L);
+            instance.defaultClock().rate(0.5f);
+            instance.defaultClock().pause();
+            clockTime = instance.defaultClock().time();
+            instance.saveInstance().join();
+            assertTrue(Files.exists(levelFile()));
+        }
+        try (PumpChunkLoader second = loader(world)) {
+            final InstanceContainer instance = instanceOf(second);
+            assertEquals(123_456L, instance.getWorldAge());
+            assertEquals(987_654_321L, instance.getHashedSeed());
+            assertEquals(new Weather(0.75f, 0.5f), instance.getWeather());
+            assertEquals(border, instance.getWorldBorder());
+            assertEquals("pyrocube", instance.getTag(owner));
+            assertEquals(clockTime, instance.defaultClock().time());
+            assertEquals(0.5f, instance.defaultClock().rate());
+            assertTrue(instance.defaultClock().paused());
+        }
+    }
+
+    @Test
+    void savingKeepsTheFieldsAnInstanceDoesNotOwn() throws Exception {
+        final LevelData seeded =
+                LevelData.builder()
+                        .levelName("Lobby")
+                        .seed(4242L)
+                        .createdAt(1_700_000_000_000L)
+                        .spawn(new LevelData.Spawn(1, 65, 2, 90f, 0f))
+                        .extra(net.kyori.adventure.nbt.CompoundBinaryTag.builder().putInt("plugin:answer", 42).build())
+                        .build();
+        try (PumpChunkLoader first = loader(world)) {
+            first.levelStore().writeLevel(seeded);
+        }
+        try (PumpChunkLoader second = loader(world)) {
+            final InstanceContainer instance = instanceOf(second);
+            instance.setWorldAge(77L);
+            instance.saveInstance().join();
+            final LevelData saved = second.levelStore().readLevel();
+            assertEquals(77L, saved.worldAge(), "what the instance owns is updated");
+            assertEquals(MinecraftServer.DATA_VERSION, saved.dataVersion());
+            assertTrue(saved.lastPlayed() > 0);
+            assertEquals("Lobby", saved.levelName());
+            assertEquals(4242L, saved.seed());
+            assertEquals(1_700_000_000_000L, saved.createdAt());
+            assertEquals(seeded.spawn(), saved.spawn());
+            assertEquals(seeded.extra(), saved.extra());
+        }
+    }
+
+    @Test
+    void aSecondSaveKeepsTheFirstAsBackup() throws Exception {
+        try (PumpChunkLoader loader = loader(world)) {
+            final InstanceContainer instance = instanceOf(loader);
+            instance.setWorldAge(1L);
+            instance.saveInstance().join();
+            instance.setWorldAge(2L);
+            instance.saveInstance().join();
+        }
+        assertTrue(Files.exists(world.resolve("dimensions/minecraft/overworld/level.pdat_old")));
+        // a damaged level.pdat is replaced by the previous version
+        final byte[] bytes = Files.readAllBytes(levelFile());
+        bytes[bytes.length - 3] ^= 0x10;
+        Files.write(levelFile(), bytes);
+        try (PumpChunkLoader loader = loader(world)) {
+            assertEquals(1L, instanceOf(loader).getWorldAge());
+        }
+    }
+
+    @Test
+    void saveInstanceAsyncWritesOffTheCallingThread() throws Exception {
+        try (PumpChunkLoader loader = loader(world)) {
+            final InstanceContainer instance = instanceOf(loader);
+            instance.setWorldAge(5L);
+            loader.saveInstanceAsync(instance).get(30, TimeUnit.SECONDS);
+            assertEquals(5L, loader.levelStore().readLevel().worldAge());
+        }
+    }
+
+    @Test
+    void aDamagedLevelWithoutBackupStartsFromDefaultsUnlessToldToFail() throws Exception {
+        try (PumpChunkLoader loader = loader(world)) {
+            final InstanceContainer instance = instanceOf(loader);
+            instance.setWorldAge(9L);
+            instance.saveInstance().join();
+        }
+        final byte[] bytes = Files.readAllBytes(levelFile());
+        bytes[bytes.length - 3] ^= 0x10;
+        Files.write(levelFile(), bytes);
+
+        try (PumpChunkLoader regenerate = loader(world)) {
+            assertEquals(0L, instanceOf(regenerate).getWorldAge());
+        }
+        final PumpLoaderOptions strict =
+                PumpLoaderOptions.defaults().withCorruptChunkPolicy(CorruptChunkPolicy.FAIL);
+        try (PumpChunkLoader failing =
+                new PumpChunkLoader(world, DimensionType.OVERWORLD.key(), strict)) {
+            assertThrows(UncheckedIOException.class, () -> instanceOf(failing));
+        }
+    }
+
+    @Test
+    void dimensionsKeepTheirLevelDataApart() throws Exception {
+        try (PumpChunkLoader overworld = loader(world);
+                PumpChunkLoader nether =
+                        new PumpChunkLoader(world, net.kyori.adventure.key.Key.key("minecraft", "the_nether"))) {
+            final InstanceContainer instance = instanceOf(overworld);
+            instance.setWorldAge(11L);
+            instance.saveInstance().join();
+            assertEquals(11L, overworld.levelStore().readLevel().worldAge());
+            assertNull(nether.levelStore().readLevel());
+        }
+        assertTrue(Files.exists(levelFile()));
+    }
+
+    @Test
+    void savedChunksAreStampedWithTheWorldAgeButItIsNotATag() throws Exception {
+        try (PumpChunkLoader first = loader(world)) {
+            final InstanceContainer instance = newInstance(first);
+            instance.setWorldAge(31_337L);
+            final Chunk chunk = instance.loadChunk(0, 0).join();
+            first.saveChunk(chunk);
+            assertEquals(
+                    31_337L, first.storage().read(0, 0).customData().getLong("LastUpdate"));
+        }
+        try (PumpChunkLoader second = loader(world)) {
+            final InstanceContainer instance = instanceOf(second);
+            final Chunk loaded = instance.loadChunk(0, 0).join();
+            assertNull(loaded.getTag(Tag.Long("LastUpdate")), "file metadata, not chunk data");
+            assertTrue(loaded.tagHandler().asCompound().isEmpty());
+        }
+    }
+
+    @Test
+    void closeStopsLevelSavesToo() throws Exception {
+        final PumpChunkLoader loader = loader(world);
+        final InstanceContainer instance = instanceOf(loader);
+        loader.close();
+        assertThrows(UncheckedIOException.class, () -> loader.saveInstance(instance));
     }
 }

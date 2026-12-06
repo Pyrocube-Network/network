@@ -6,19 +6,16 @@ dependencies {
     api(libs.minestom)
     api(libs.zstdJni)
 
-    testImplementation(platform(libs.junitBom))
-    testImplementation(libs.junitJupiter)
-    testRuntimeOnly(libs.junitLauncher)
     testRuntimeOnly(libs.logback)
 }
 
+// The tools below run outside the test tasks, which get this from network.java-common.
 val nativeAccess = "--enable-native-access=ALL-UNNAMED"
 
 tasks.test {
     useJUnitPlatform {
         excludeTags("perf")
     }
-    jvmArgs(nativeAccess)
     maxHeapSize = "2g"
 }
 
@@ -32,7 +29,6 @@ tasks.register<Test>("perfTest") {
     useJUnitPlatform {
         includeTags("perf")
     }
-    jvmArgs(nativeAccess)
     maxHeapSize = "4g"
 
     // Performance numbers must never be served from the build cache.
@@ -42,6 +38,48 @@ tasks.register<Test>("perfTest") {
         showStandardStreams = true
         events("passed", "failed", "skipped")
     }
+}
+
+tasks.register<JavaExec>("dumpStateTable") {
+    group = "network"
+    description =
+        "Writes the block state, block and biome ids of the Minestom on the classpath, to migrate " +
+            "worlds to another version later: -Pout=<file>"
+
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass.set("net.pyrocube.core.pump.minestom.StateTable")
+    jvmArgs(nativeAccess)
+
+    val out = providers.gradleProperty("out")
+    argumentProviders.add(
+        CommandLineArgumentProvider {
+            require(out.isPresent) { "Pass -Pout=<file>" }
+            listOf("dump", out.get())
+        },
+    )
+}
+
+tasks.register<JavaExec>("verifyWorld") {
+    group = "network"
+    description =
+        "Checks or compacts the PUMP regions of a world (stop the server before compacting): " +
+            "-Pmode=verify|compact -Pdir=<region or dimension dir> [-PextraArgs=\"--drop-damaged\"]"
+
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass.set("net.pyrocube.core.pump.region.PumpVerifyTool")
+    jvmArgs(nativeAccess)
+
+    val mode = providers.gradleProperty("mode")
+    val dir = providers.gradleProperty("dir")
+    val extra = providers.gradleProperty("extraArgs").orElse("")
+    argumentProviders.add(
+        CommandLineArgumentProvider {
+            require(mode.isPresent && dir.isPresent) {
+                "Pass -Pmode=verify|compact and -Pdir=<directory>"
+            }
+            listOf(mode.get(), dir.get()) + extra.get().split(" ").filter { it.isNotBlank() }
+        },
+    )
 }
 
 tasks.register<JavaExec>("convertWorld") {

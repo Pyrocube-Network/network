@@ -76,6 +76,30 @@ class GoldenFormatTest {
         assertEquals(chunk(), PchkCodec.decode(expectedPayload(), 1, -1));
     }
 
+    /**
+     * The heightmap words as they appear in the payload: Minecraft's layout, seven 9-bit elements per
+     * word from bit 0 upwards, bit 63 unused, so element 7 starts the second word.
+     */
+    @Test
+    void heightmapWordsFollowMinecraftsLayout() throws Exception {
+        final short[] heights = new short[256];
+        heights[6] = 0x1FF; // last element of word 0: bits 54..62
+        heights[7] = 1; // first element of word 1
+        heights[13] = 0x155; // last element of word 1
+        final PumpChunk chunk =
+                PumpChunk.builder(0, 0)
+                        .minSectionY(0)
+                        .status(ChunkStatus.FULL)
+                        .worldSurface(heights)
+                        .section(new PumpSection(BlockStates.uniform(0), Biomes.uniform(0)))
+                        .build();
+        final ByteBuffer payload = ByteBuffer.wrap(PchkCodec.encode(chunk));
+        assertEquals(0x1FFL << 54, payload.getLong(31), "word 0");
+        assertEquals(1L | (0x155L << 54), payload.getLong(39), "word 1");
+        assertEquals(0L, payload.getLong(31 + 36 * 8), "word 36 holds the last four elements: none set");
+        assertEquals(0L, payload.getLong(31) >>> 63, "bit 63 is never set");
+    }
+
     @Test
     void regionFileHeaderBytes() throws Exception {
         try (PumpStorage storage = PumpStorage.open(dir)) {

@@ -4,13 +4,8 @@ plugins {
 
 dependencies {
     api(project(":core:api"))
+    implementation(project(":core:pump"))
+    implementation(libs.jline) // the interactive console
 
     testImplementation(libs.logback)
-    testImplementation(platform(libs.junitBom))
-    testImplementation(libs.junitJupiter)
-    testRuntimeOnly(libs.junitLauncher)
-}
-
-tasks.test {
-    useJUnitPlatform()
 }

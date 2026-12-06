@@ -55,6 +55,17 @@ public final class ChunkFrame {
     }
 
     /**
+     * Whether {@code frame} is the frame of exactly {@code payload}: it declares the same length
+     * and the same XXH64. Reads only the 12 byte header, so it answers "is this chunk unchanged"
+     * without decompressing anything. The header of a stored frame was verified when it was read.
+     */
+    public static boolean matches(byte[] frame, byte[] payload) {
+        return frame.length > PumpFormat.FRAME_HEADER_BYTES
+                && (int) INT.get(frame, 0) == payload.length
+                && (long) LONG.get(frame, 4) == XXH64.hash(payload);
+    }
+
+    /**
      * Validates and decompresses the frame stored in {@code frame[off, off + length)}, following
      * steps 6 to 8 of §6.1.
      *

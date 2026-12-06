@@ -28,6 +28,6 @@ public final class Log {
 
     /** The logger of a component, named {@code pyrocube.<component>}. */
     public static Logger of(String component) {
-        return LoggerFactory.getLogger(component);
+        return LoggerFactory.getLogger(ROOT + "." + component);
     }
 }

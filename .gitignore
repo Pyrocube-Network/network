@@ -43,3 +43,6 @@ bin/
 .DS_Store
 ### Server logs ###
 logs/
+
+### Development servers (runServer) ###
+/run/

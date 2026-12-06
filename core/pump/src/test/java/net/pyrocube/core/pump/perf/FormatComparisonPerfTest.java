@@ -2,7 +2,6 @@ package net.pyrocube.core.pump.perf;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -12,7 +11,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ForkJoinPool;
 import java.util.function.Supplier;
-import net.kyori.adventure.nbt.BinaryTagIO;
 import net.kyori.adventure.nbt.CompoundBinaryTag;
 import net.minestom.server.MinecraftServer;
 import net.minestom.server.instance.Chunk;
@@ -39,13 +37,13 @@ import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * PUMP vs Linear vs Anvil on the same full region (1024 synthetic chunks). Run with {@code
+ * PUMP vs Anvil on the same full region (1024 synthetic chunks). Run with {@code
  * ./gradlew :core:pump:perfTest --tests '*FormatComparisonPerfTest'}; report in {@code
  * build/perf/formats.md}.
  *
  * <p>Every number is the whole pipeline from/to {@link PumpChunk}, so the NBT build and parse that
- * Anvil and Linear need is counted for them. Nothing is fsynced (Anvil does not, Linear is set not
- * to, PUMP is DEFERRED), compression is each format's default level.
+ * Anvil needs is counted for it. Nothing is fsynced (Anvil does not, PUMP is DEFERRED), compression
+ * is each format's default level.
  */
 @Tag("perf")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -77,12 +75,10 @@ class FormatComparisonPerfTest {
     }
 
     @Test
-    void pumpVsLinearVsAnvil() throws Exception {
+    void pumpVsAnvil() throws Exception {
         final Path pumpDir = dir.resolve("pump");
         final Path anvilFile = dir.resolve("anvil/r.0.0.mca");
-        final Path v2File = dir.resolve("linear/r.0.0.linear");
-        final Path v1File = dir.resolve("linear-v1/r.0.0.linear");
-        for (Path p : List.of(anvilFile, v2File, v1File)) Files.createDirectories(p.getParent());
+        Files.createDirectories(anvilFile.getParent());
 
         // ---- writes: PumpChunk -> file, full pipeline
         final double[] write = new double[4];
@@ -131,9 +127,9 @@ class FormatComparisonPerfTest {
         // ---- round trip: every format must give the chunks back
         assertEquals(1024, readAnvil(anvilFile, true));
 
-        bench.heading("PUMP vs Linear vs Anvil (one full region, 1024 chunks)");
-        bench.table("", "PUMP (zstd)", "Linear v2 grid 8 (zstd)", "Linear v1 (zstd)", "Anvil (zlib)");
-        bench.row("file size (KiB)", pumpSize / 1024.0, Files.size(v2File) / 1024.0, Files.size(v1File) / 1024.0, Files.size(anvilFile) / 1024.0);
+        bench.heading("PUMP vs Anvil (one full region, 1024 chunks)");
+        bench.table("", "PUMP (zstd)", "Anvil (zlib)");
+        bench.row("file size (KiB)", pumpSize / 1024.0, Files.size(anvilFile) / 1024.0);
         bench.row("write, 1 thread (ms)", write[0] * 1000, anvilWrite * 1000);
         bench.row("write, " + CORES + " threads (ms)", write[1] * 1000, anvilWriteParallel * 1000);
         bench.row("read all, 1 thread (ms)", pumpRead * 1000, anvilRead * 1000);
@@ -145,7 +141,7 @@ class FormatComparisonPerfTest {
 
     /**
      * The same 1024 Minestom chunks through each format's own {@link ChunkLoader}, with default
-     * loader options (so PUMP strict durability and Linear fsync are on, unlike the test above).
+     * loader options (so PUMP strict durability is on, unlike the test above).
      */
     @Test
     void minestomLoaders() throws Exception {
@@ -167,11 +163,11 @@ class FormatComparisonPerfTest {
         for (int z = 0; z < 32; z++) for (int x = 0; x < 32; x++) loaded.add(source.loadChunk(x, z).join());
         final InstanceContainer target = MinecraftServer.getInstanceManager().createInstanceContainer(DimensionType.OVERWORLD);
 
-        final Path anvilDir = dir.resolve("mc-anvil"), pumpDir = dir.resolve("mc-pump"), v2Dir = dir.resolve("mc-v2"), v1Dir = dir.resolve("mc-v1");
+        final Path anvilDir = dir.resolve("mc-anvil"), pumpDir = dir.resolve("mc-pump");
         final Map<String, Supplier<ChunkLoader>> loaders = new java.util.LinkedHashMap<>();
         loaders.put("PUMP", () -> PumpChunkLoader.forRegionDirectory(pumpDir));
-        loaders.put("Anvil (Minestom AnvilLoader)", () -> new AnvilLoader(anvilDir));
-        final Map<String, Path> dirs = Map.of("PUMP", pumpDir, "Linear v2", v2Dir, "Linear v1", v1Dir, "Anvil (Minestom AnvilLoader)", anvilDir);
+        loaders.put("Anvil (Minestom AnvilLoader)", () -> new AnvilLoader(anvilDir, DimensionType.OVERWORLD.key()));
+        final Map<String, Path> dirs = Map.of("PUMP", pumpDir, "Anvil (Minestom AnvilLoader)", anvilDir);
 
         bench.heading("Minestom ChunkLoader end to end (1024 chunks, default options)");
         bench.table("Loader", "size (KiB)", "save all (ms)", "load all, 1 thread (ms)", "load all, " + CORES + " threads (ms)", "load one, cold (ms)");
@@ -217,7 +213,7 @@ class FormatComparisonPerfTest {
         }
     }
 
-    /** Anvil NBT by slot index; the Linear payload is the same tree, uncompressed. */
+    /** Anvil NBT by slot index. */
     private CompoundBinaryTag[] toAnvil(boolean parallel) {
         final CompoundBinaryTag[] out = new CompoundBinaryTag[1024];
         (parallel ? chunks.parallelStream() : chunks.stream())
@@ -233,12 +229,6 @@ class FormatComparisonPerfTest {
 
     private PumpChunk parseAnvil(AnvilRegion.RawChunk raw) throws Exception {
         return transcoder.toPump(raw.parse()).value();
-    }
-
-    private PumpChunk parseLinear(byte[] payload) throws Exception {
-        final CompoundBinaryTag nbt =
-                BinaryTagIO.unlimitedReader().read(new ByteArrayInputStream(payload), BinaryTagIO.Compression.NONE);
-        return transcoder.toPump(nbt).value();
     }
 
     @AfterAll
