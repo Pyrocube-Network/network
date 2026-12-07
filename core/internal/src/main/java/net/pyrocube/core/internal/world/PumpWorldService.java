@@ -17,25 +17,25 @@ import net.pyrocube.core.api.world.World;
 import net.pyrocube.core.api.world.WorldConfig;
 import net.pyrocube.core.api.world.WorldService;
 import net.pyrocube.core.api.world.Worlds;
-import net.pyrocube.core.pump.anvil.AnvilTranscoder;
-import net.pyrocube.core.pump.anvil.BiomeIds;
-import net.pyrocube.core.pump.anvil.ConversionReport;
-import net.pyrocube.core.pump.anvil.LevelConverter;
-import net.pyrocube.core.pump.anvil.UnknownBlockPolicy;
-import net.pyrocube.core.pump.anvil.WorldConverter;
-import net.pyrocube.core.pump.level.PlayerDataStore;
-import net.pyrocube.core.pump.level.PumpDataStore;
-import net.pyrocube.core.pump.minestom.CorruptChunkPolicy;
-import net.pyrocube.core.pump.minestom.DataVersionPolicy;
-import net.pyrocube.core.pump.minestom.PumpChunkLoader;
-import net.pyrocube.core.pump.minestom.PumpEntities;
-import net.pyrocube.core.pump.minestom.PumpLoaderOptions;
-import net.pyrocube.core.pump.minestom.StateTable;
-import net.pyrocube.core.pump.region.PumpOptions;
-import net.pyrocube.core.pump.region.PumpVerifier;
+import net.pyrocube.core.internal.pump.anvil.AnvilTranscoder;
+import net.pyrocube.core.internal.pump.anvil.BiomeIds;
+import net.pyrocube.core.internal.pump.anvil.ConversionReport;
+import net.pyrocube.core.internal.pump.anvil.LevelConverter;
+import net.pyrocube.core.internal.pump.anvil.UnknownBlockPolicy;
+import net.pyrocube.core.internal.pump.anvil.WorldConverter;
+import net.pyrocube.core.internal.pump.level.PlayerDataStore;
+import net.pyrocube.core.internal.pump.level.PumpDataStore;
+import net.pyrocube.core.internal.pump.minestom.CorruptChunkPolicy;
+import net.pyrocube.core.internal.pump.minestom.DataVersionPolicy;
+import net.pyrocube.core.internal.pump.minestom.PumpChunkLoader;
+import net.pyrocube.core.internal.pump.minestom.PumpEntities;
+import net.pyrocube.core.internal.pump.minestom.PumpLoaderOptions;
+import net.pyrocube.core.internal.pump.minestom.StateTable;
+import net.pyrocube.core.internal.pump.region.PumpOptions;
+import net.pyrocube.core.internal.pump.region.PumpVerifier;
 import org.slf4j.Logger;
 
-/** {@link WorldService} over the PUMP world format ({@code core:pump}). */
+/** {@link WorldService} over the PUMP world format ({@code net.pyrocube.core.internal.pump}). */
 public final class PumpWorldService implements WorldService {
     private static final Logger LOG = Log.of("world");
     private static final int THREADS = Runtime.getRuntime().availableProcessors();

@@ -222,7 +222,7 @@ World is locked by another writer: …/session.lock (a world must only be opened
 | reads | lock free while the main file is intact |
 | writers of one name | serialized by a striped lock; writers of different names run in parallel |
 | CPU work (NBT, Zstandard, checksum) | done before the lock is taken, so a lock is held only for file I/O |
-| `close()` while threads are working | [`Gate`](../../core/pump/src/main/java/net/pyrocube/core/pump/concurrent/Gate.java): new calls fail with `PumpException("… is closed")`, running calls finish first (at most `PumpOptions.closeTimeout()`, default 30 s), then the lock and the Zstandard contexts are released. Idempotent. |
+| `close()` while threads are working | [`Gate`](../../core/internal/src/main/java/net/pyrocube/core/internal/pump/concurrent/Gate.java): new calls fail with `PumpException("… is closed")`, running calls finish first (at most `PumpOptions.closeTimeout()`, default 30 s), then the lock and the Zstandard contexts are released. Idempotent. |
 | asynchrony | every blocking method has an `...Async` twin (`readAsync`, `writeAsync`, `deleteAsync`, `existsAsync`, `namesAsync`, `readLevelAsync`, `writeLevelAsync`, `closeAsync`) that runs on its own virtual thread and reports failures through the future |
 
 The gate is a counter, not a read/write lock, on purpose: a queued `close()` must not block the

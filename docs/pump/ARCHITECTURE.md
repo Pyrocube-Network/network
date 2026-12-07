@@ -36,7 +36,7 @@
 
 | Package | Responsibility |
 |---|---|
-| `net.pyrocube.core.pump` | `PumpFormat` constants and index maths, the exception types |
+| `net.pyrocube.core.internal.pump` | `PumpFormat` constants and index maths, the exception types |
 | `…io` | big-endian `ByteReader`/`ByteWriter`, `XXH64`, pooled `ZstdCodec`, `NbtIO` (nameless compounds) |
 | `…chunk` | the model (`PumpChunk`, `PumpSection`, `BlockStates`, `Biomes`, `ScheduledTick`), `PchkCodec`, `ChunkFrame`, `Heightmaps` |
 | `…region` | `PumpRegionFile`, `PumpStorage`, `PumpOptions`, `Durability`, `PumpStats` |

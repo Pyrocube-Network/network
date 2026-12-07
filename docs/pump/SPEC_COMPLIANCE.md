@@ -37,7 +37,7 @@ the specification is silent or ambiguous together with the reading that was impl
 | 7.2 | `byte_length` ≤ 12 invalid, sector < 33 fatal, range inside the file | `PumpRegionFile.load` | `rejectsBrokenContainers`, `entriesOutsideTheFileFailOnlyWhenRead` |
 | App. B | Anvil ⇄ PUMP: palettes, biomes, light, auxiliary data | `AnvilTranscoder`, `WorldConverter` | `AnvilTranscoderTest`, `WorldConverterTest`, `PumpConvertToolTest` |
 
-Test classes live in `../../core/pump/src/test/java/net/pyrocube/core/pump`.
+Test classes live in `../../core/internal/src/test/java/net/pyrocube/core/internal/pump`.
 
 ## Interpretations
 

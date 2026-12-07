@@ -1,7 +1,7 @@
 # Performance
 
-Run it yourself: `./gradlew :core:pump:perfTest`. The suite prints a markdown report and saves it to
-`../../core/pump/build/perf/report.md`. The tests are tagged `perf`, excluded from `test`, never served
+Run it yourself: `./gradlew :core:internal:perfTest`. The suite prints a markdown report and saves it to
+`../../core/internal/build/perf/report.md`. The tests are tagged `perf`, excluded from `test`, never served
 from the Gradle build cache, and only assert correctness (every chunk read is verified by its
 checksum) and loose sanity floors: the numbers below are for reading, not enforcement.
 

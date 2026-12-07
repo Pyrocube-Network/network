@@ -77,13 +77,13 @@ rewrites a chunk meanwhile may reuse the sectors the verifier is about to read. 
 world, or, for a live one, verify a backup (section 3), which is a consistent copy.
 
 ```
-./gradlew :core:pump:verifyWorld -Pmode=verify -Pdir=world/dimensions/minecraft/overworld
-./gradlew :core:pump:verifyWorld -Pmode=verify -Pdir=world/dimensions/minecraft/overworld/region -PextraArgs="--threads=8"
+./gradlew :core:internal:verifyWorld -Pmode=verify -Pdir=world/dimensions/minecraft/overworld
+./gradlew :core:internal:verifyWorld -Pmode=verify -Pdir=world/dimensions/minecraft/overworld/region -PextraArgs="--threads=8"
 ```
 
 `<dir>` is a `region` directory or the dimension directory that contains one; with the latter the
 data files beside the regions are checked too. Without Gradle:
-`java --enable-native-access=ALL-UNNAMED -cp <classpath> net.pyrocube.core.pump.region.PumpVerifyTool verify <dir>`.
+`java --enable-native-access=ALL-UNNAMED -cp <classpath> net.pyrocube.core.internal.pump.region.PumpVerifyTool verify <dir>`.
 
 Output: a summary line (regions, chunks, data files, bytes, how many bytes `compact` would give
 back, duration) and one `problem:` line per finding, with the file and chunk coordinates. Exit code
@@ -107,8 +107,8 @@ the middle of the file stays until reused. `compact` rewrites a region with ever
 contiguous, removing the holes and the unused tail, only if that saves space.
 
 ```
-./gradlew :core:pump:verifyWorld -Pmode=compact -Pdir=world/dimensions/minecraft/overworld
-./gradlew :core:pump:verifyWorld -Pmode=compact -Pdir=<dir> -PextraArgs="--drop-damaged"
+./gradlew :core:internal:verifyWorld -Pmode=compact -Pdir=world/dimensions/minecraft/overworld
+./gradlew :core:internal:verifyWorld -Pmode=compact -Pdir=<dir> -PextraArgs="--drop-damaged"
 ```
 
 * **Stop the server first.** A region that another process has open for writing is skipped
@@ -176,7 +176,7 @@ A `ChunkMigrator` upgrades the chunk while it loads. The one that covers ids is 
 1. **Before upgrading**, on the old server version, write the table:
 
    ```
-   ./gradlew :core:pump:dumpStateTable -Pout=states-<dataversion>.txt
+   ./gradlew :core:internal:dumpStateTable -Pout=states-<dataversion>.txt
    ```
 
    (or `StateTable.ofRunningServer(biomeIds).write(file)`). Keep the file with the world; it is

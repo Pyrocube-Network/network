@@ -2,13 +2,13 @@
 
 One short, complete example for every feature of the module. They are not pasted snippets that can
 rot: the code below is exactly the code of the classes in
-[`core/pump/src/test/java/net/pyrocube/core/pump/examples`](../../core/pump/src/test/java/net/pyrocube/core/pump/examples),
+[`core/internal/src/test/java/net/pyrocube/core/internal/pump/examples`](../../core/internal/src/test/java/net/pyrocube/core/internal/pump/examples),
 `ExamplesTest` runs every one of them, and it fails if this document and those classes differ.
 
 Conventions: `dir`, `world` and the other `Path` names are directories you choose; `// ->` and
 trailing comments say what a value is afterwards; a `return` at the end is only there so the test can
 check the result; every example uses the imports of its class
-(`net.pyrocube.core.pump.*` for the module, `net.minestom.server.*` for Minestom). Details of each
+(`net.pyrocube.core.internal.pump.*` for the module, `net.minestom.server.*` for Minestom). Details of each
 feature are in the document named in the table.
 
 | I want to | Example | Details |
@@ -532,7 +532,7 @@ PumpVerifier.Report check = PumpVerifier.verify(backups.resolve("monday"), 4);
 BiomeIds biomes = BiomeIds.of(MinecraftServer.process().biome());
 
 // 1. on the OLD server version, before upgrading: write down what its ids mean
-//    (or ./gradlew :core:pump:dumpStateTable -Pout=states-4000.txt)
+//    (or ./gradlew :core:internal:dumpStateTable -Pout=states-4000.txt)
 StateTable.ofRunningServer(biomes).write(tableFile);
 
 // 2. on the NEW version: read the table and install a migrator
@@ -573,7 +573,7 @@ try (PumpStorage storage =
     Transcoded<PumpChunk> again = transcoder.toPump(vanilla.value()); // again.warnings(): problems
 }
 
-// the same as the command line tool: ./gradlew :core:pump:convertWorld -Pmode=anvil-to-pump ...
+// the same as the command line tool: ./gradlew :core:internal:convertWorld -Pmode=anvil-to-pump ...
 PumpConvertTool.run(
         new String[] {
             "anvil-to-pump", anvilRegions.toString(), viaTool.toString(), "--unknown-blocks=air"
@@ -586,23 +586,23 @@ PumpConvertTool.run(
 
 ```
 # Anvil <-> PUMP, one region directory at a time (the level.dat beside it is converted too)
-./gradlew :core:pump:convertWorld -Pmode=anvil-to-pump -Psource=world/region \
+./gradlew :core:internal:convertWorld -Pmode=anvil-to-pump -Psource=world/region \
     -Ptarget=world/dimensions/minecraft/overworld/region
-./gradlew :core:pump:convertWorld -Pmode=pump-to-anvil -Psource=world/dimensions/minecraft/overworld/region \
+./gradlew :core:internal:convertWorld -Pmode=pump-to-anvil -Psource=world/dimensions/minecraft/overworld/region \
     -Ptarget=out/region
 #   extra options: --unknown-blocks=air  --level=6  --threads=8  --no-level
 
 # check every chunk (exit code 0 clean, 1 problems, 2 wrong arguments)
-./gradlew :core:pump:verifyWorld -Pmode=verify -Pdir=world/dimensions/minecraft/overworld
+./gradlew :core:internal:verifyWorld -Pmode=verify -Pdir=world/dimensions/minecraft/overworld
 
 # with the server stopped: rewrite regions without their holes
-./gradlew :core:pump:verifyWorld -Pmode=compact -Pdir=world/dimensions/minecraft/overworld
-./gradlew :core:pump:verifyWorld -Pmode=compact -Pdir=<dir> -PextraArgs="--drop-damaged"
+./gradlew :core:internal:verifyWorld -Pmode=compact -Pdir=world/dimensions/minecraft/overworld
+./gradlew :core:internal:verifyWorld -Pmode=compact -Pdir=<dir> -PextraArgs="--drop-damaged"
 
 # before upgrading Minestom: write down what this version's block and biome ids mean
-./gradlew :core:pump:dumpStateTable -Pout=states-4000.txt
+./gradlew :core:internal:dumpStateTable -Pout=states-4000.txt
 
 # the tests (and so every example above) and the performance suite
-./gradlew :core:pump:test
-./gradlew :core:pump:perfTest
+./gradlew :core:internal:test
+./gradlew :core:internal:perfTest
 ```

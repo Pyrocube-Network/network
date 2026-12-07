@@ -4,12 +4,12 @@ A server keeps its world on disk with **one dependency, `core:api`**, and import
 `net.pyrocube.core.api` and Minestom. Everything is behind a few types in
 `net.pyrocube.core.api.world`; the implementation (the [PUMP world format](../pump/USAGE.md)) is in
 `core:internal`, which every server has at runtime, and is found with a `ServiceLoader`. A server
-cannot even see the `core:pump` classes at compile time.
+cannot even see the `core:internal` classes (PUMP included) at compile time.
 
 ```
 core:api       World, WorldConfig, NbtStore, EntityCodec, Worlds, PyroServer.openWorld     <- servers use this
-core:internal  PumpWorldService, the implementation of the above                           <- runtime only
-core:pump      the world format, the loader, the tools                                     <- behind internal
+core:internal  PumpWorldService, the implementation of the above, and in its pump package   <- runtime only
+               the world format, the loader, the tools
 ```
 
 A server module that uses the `network.minestom-server` plugin has this already. Any other module
@@ -349,7 +349,7 @@ result is valid for the Minecraft version of the server that converted it.
 
 ## What is not in the api
 
-The api is what a server needs. The full library, `core:pump`, has more, for tools and for code that
+The api is what a server needs. The full library, `net.pyrocube.core.internal.pump` in `core:internal`, has more, for tools and for code that
 is not a server:
 
 * the chunk model (`PumpChunk`) and `PumpStorage`, to read and write chunks without Minestom;
@@ -358,4 +358,4 @@ is not a server:
 * the command line tools.
 
 See [the PUMP documentation](../pump/USAGE.md) and its [examples](../pump/EXAMPLES.md). Ask for the
-part you need to be added to `net.pyrocube.core.api.world` rather than depending on `core:pump`.
+part you need to be added to `net.pyrocube.core.api.world` rather than depending on `core:internal`.

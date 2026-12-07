@@ -29,7 +29,6 @@ tasks.named<ShadowJar>("shadowJar") {
     minimize {
         exclude(project(":core:api"))
         exclude(project(":core:internal"))
-        exclude(project(":core:pump"))
         exclude(dependency("com.github.luben:zstd-jni:.*"))
         exclude(dependency("org.slf4j:.*"))
         exclude(dependency("ch.qos.logback:.*"))

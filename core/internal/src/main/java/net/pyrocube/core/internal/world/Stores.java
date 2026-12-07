@@ -7,9 +7,9 @@ import java.util.UUID;
 import java.util.function.UnaryOperator;
 import net.kyori.adventure.nbt.CompoundBinaryTag;
 import net.pyrocube.core.api.world.NbtStore;
-import net.pyrocube.core.pump.level.PlayerDataStore;
-import net.pyrocube.core.pump.level.PumpDataStore;
-import net.pyrocube.core.pump.region.BackupReport;
+import net.pyrocube.core.internal.pump.level.PlayerDataStore;
+import net.pyrocube.core.internal.pump.level.PumpDataStore;
+import net.pyrocube.core.internal.pump.region.BackupReport;
 
 /** The two {@link NbtStore}s of a world, over the PUMP data files. */
 final class Stores {

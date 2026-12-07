@@ -5,10 +5,10 @@ import net.kyori.adventure.nbt.CompoundBinaryTag;
 import net.minestom.server.coordinate.Pos;
 import net.minestom.server.entity.Entity;
 import net.pyrocube.core.api.world.StoredEntity;
-import net.pyrocube.core.pump.entity.PumpEntity;
+import net.pyrocube.core.internal.pump.entity.PumpEntity;
 
 /** An api {@link net.pyrocube.core.api.world.EntityCodec} as the codec of the PUMP loader. */
-final class CodecAdapter implements net.pyrocube.core.pump.minestom.EntityCodec {
+final class CodecAdapter implements net.pyrocube.core.internal.pump.minestom.EntityCodec {
     private final net.pyrocube.core.api.world.EntityCodec codec;
 
     CodecAdapter(net.pyrocube.core.api.world.EntityCodec codec) {

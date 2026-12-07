@@ -8,11 +8,10 @@ The Minecraft network of Pyrocube: a [Velocity](https://papermc.io/software/velo
 | `lobby`, `skyblock`, `mmorpg` | The game servers. Each is a small class extending `PyroServer` that says what is specific to it. |
 | `proxy-plugin` | The Velocity plugin (no code yet). |
 | `core:api` | What servers compile against, **the only dependency a server imports**: `PyroServer`, `Log` and the [worlds api](docs/api/WORLDS.md). |
-| `core:internal` | What servers get at runtime: the implementation of the api (worlds on the PUMP format) and the logging configuration. Never imported. |
-| `core:pump` | The [PUMP world format](core/pump/README.md): region storage, the Minestom chunk loader, Anvil conversion, tools. Reached by servers only through the api. |
+| `core:internal` | What servers get at runtime: the implementation of the api, including the [PUMP world format](docs/pump/README.md) (region storage, the Minestom chunk loader, Anvil conversion, tools, in `net.pyrocube.core.internal.pump`), and the logging configuration. Never imported. |
 
 ```
-lobby / skyblock / mmorpg ──compile──▶ core:api ◀──implements── core:internal ──▶ core:pump
+lobby / skyblock / mmorpg ──compile──▶ core:api ◀──implements── core:internal
                           └──runtime──▶ core:internal
 ```
 
@@ -108,7 +107,7 @@ entities, backup, upgrading Minecraft) is in [docs/api/WORLDS.md](docs/api/WORLD
 * [Build system](docs/BUILD.md): modules, convention plugins, tasks, versions and how to update them.
 * [Worlds api for servers](docs/api/WORLDS.md): `openWorld`, `WorldConfig`, `NbtStore`, `EntityCodec`, backup, verify,
   upgrade, conversion.
-* [PUMP world format](core/pump/README.md): the library behind it, with its
+* [PUMP world format](docs/pump/README.md): the library behind it, with its
   [usage](docs/pump/USAGE.md), [on-disk format](docs/pump/FORMAT.md), [operations](docs/pump/OPERATIONS.md),
   [architecture](docs/pump/ARCHITECTURE.md), [specification compliance](docs/pump/SPEC_COMPLIANCE.md) and
   [performance](docs/pump/PERFORMANCE.md).

@@ -1,7 +1,7 @@
 # Anvil feature parity
 
 What an Anvil world stores or does, and where each of it lives in a PUMP world handled by
-`core:pump`. The goal is that nothing a server needs is missing, not that the files look alike.
+`net.pyrocube.core.internal.pump`. The goal is that nothing a server needs is missing, not that the files look alike.
 Statuses:
 
 * **Covered**: PUMP has an equivalent that does at least the same.

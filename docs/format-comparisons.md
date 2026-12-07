@@ -1,12 +1,12 @@
 # World format comparison: PUMP vs Linear vs Anvil
 
-Produced by `FormatComparisonPerfTest` (`core/pump/src/test/java/net/pyrocube/core/pump/perf/`):
+Produced by `FormatComparisonPerfTest` (`core/internal/src/test/java/net/pyrocube/core/internal/pump/perf/`):
 
 ```
-./gradlew :core:pump:perfTest --tests '*FormatComparisonPerfTest'
+./gradlew :core:internal:perfTest --tests '*FormatComparisonPerfTest'
 ```
 
-The raw report is written to `core/pump/build/perf/formats.md`. Numbers are medians of 3 to 5 runs after a
+The raw report is written to `core/internal/build/perf/formats.md`. Numbers are medians of 3 to 5 runs after a
 warm-up, from one machine (16 logical cores, JVM 25). They are meant to be read, not enforced: the test only
 asserts that every chunk round-trips.
 

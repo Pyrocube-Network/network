@@ -1,6 +1,6 @@
 # On-disk formats
 
-What `core:pump` reads and writes, with byte-level examples. The normative text for the region and
+What `net.pyrocube.core.internal.pump` reads and writes, with byte-level examples. The normative text for the region and
 chunk formats is the [PUMP SPEC 1.0.0](https://github.com/Pumpkin-MC/pump-spec/blob/master/SPEC.md);
 this page is a condensed reference of that text plus the one format this module adds (`PDAT`, the
 level and data files). Where this implementation had to choose between readings of the spec, the

@@ -123,7 +123,7 @@ rules for machine state, failure behaviour and limits are in [CUSTOM_CONTENT.md]
 
 ### Upkeep
 
-* **Verify, compact:** `./gradlew :core:pump:verifyWorld -Pmode=verify -Pdir=<dimension dir>`; see
+* **Verify, compact:** `./gradlew :core:internal:verifyWorld -Pmode=verify -Pdir=<dimension dir>`; see
   [OPERATIONS.md](OPERATIONS.md#2-checking-and-compacting-verify-and-compact).
 * **Backup while running:** `loader.backupTo(Path)` / `backupToAsync` copy the regions and the level
   files into a new directory, each file as one consistent state.
@@ -248,7 +248,7 @@ back, so nothing is lost. From code: `LevelConverter.anvilToPump(anvilWorld, pum
 Not supported: LZ4-compressed Anvil chunks, and writing Anvil chunks that exceed 255 sectors
 (reading external `.mcc` files works).
 
-CLI: `./gradlew :core:pump:convertWorld -Pmode=anvil-to-pump|pump-to-anvil -Psource=<dir> -Ptarget=<dir>
+CLI: `./gradlew :core:internal:convertWorld -Pmode=anvil-to-pump|pump-to-anvil -Psource=<dir> -Ptarget=<dir>
 [-PextraArgs="--level=6 --threads=8 --unknown-blocks=air --no-level"]`.
 
 ## 4. `PumpDataStore`: any other persistent state

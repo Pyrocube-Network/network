@@ -9,13 +9,12 @@ Gradle with the wrapper (`./gradlew`), Kotlin DSL, a version catalog and three c
 | Module | Plugin | Dependencies |
 |---|---|---|
 | `core:api` | `network.java-common` | `api`: Minestom, slf4j |
-| `core:internal` | `network.java-common` | `api`: `core:api`; `implementation`: `core:pump` |
-| `core:pump` | `network.java-common` | `api`: Minestom, zstd-jni |
+| `core:internal` | `network.java-common` | `api`: `core:api`; `implementation`: zstd-jni, jline |
 | `lobby`, `skyblock`, `mmorpg` | `network.minestom-server` | `compileOnly`: `core:api`; `runtimeOnly`: `core:internal`, logback; `implementation`: Minestom |
 | `proxy-plugin` | `network.velocity-plugin` | `compileOnly`: Velocity api, `core:api` |
 
-The rule that matters: **a server compiles against `core:api` only.** `core:internal` (and through it
-`core:pump`) is `runtimeOnly`, so a server cannot import a pump class, and the world storage can change
+The rule that matters: **a server compiles against `core:api` only.** `core:internal` (with the PUMP
+world format in it) is `runtimeOnly`, so a server cannot import a pump class, and the world storage can change
 without touching a server. `core:api` finds its implementation with a `ServiceLoader`
 (`META-INF/services/net.pyrocube.core.api.world.WorldService` in `core:internal`).
 
@@ -24,7 +23,7 @@ without touching a server. `core:api` finds its implementation with a `ServiceLo
 | Plugin | Does |
 |---|---|
 | `network.java-common` | `java-library` on the JDK 25 toolchain; the version of the module (`version.<module>` in `gradle.properties`, `dev` if absent); Spotless (google-java-format, AOSP style); JUnit 6 on every module; every `Test` task uses the JUnit platform, `--enable-native-access=ALL-UNNAMED` and prints the full exception of a failure |
-| `network.minestom-server` | on top of the above: the dependencies of the table, a shadow jar in `build/network-jars` (minimized, keeping the api, internal, pump, zstd, slf4j and logback classes that are found by name or by `ServiceLoader`; `ServiceLoader` files of several jars are merged, otherwise a provider is lost), the `runServer` and `writeLaunch` tasks; the start scripts and distribution archives of the `application` plugin are disabled, the shadow jar is the deliverable |
+| `network.minestom-server` | on top of the above: the dependencies of the table, a shadow jar in `build/network-jars` (minimized, keeping the api, internal, zstd, slf4j and logback classes that are found by name or by `ServiceLoader`; `ServiceLoader` files of several jars are merged, otherwise a provider is lost), the `runServer` and `writeLaunch` tasks; the start scripts and distribution archives of the `application` plugin are disabled, the shadow jar is the deliverable |
 | `network.velocity-plugin` | the Velocity api, the shadow jar |
 
 A new module needs only its plugin and its `build.gradle.kts`; the tests, the formatting and the version come with the plugin.
@@ -40,8 +39,8 @@ A new module needs only its plugin and its `build.gradle.kts`; the tests, the fo
 | `./gradlew :<server>:runServer` | the server in development mode, in `run/<server>` (no terminal under Gradle: the lines you type run as commands, `stop` stops it; for Tab completion run the jar, see [CONSOLE.md](api/CONSOLE.md)) |
 | `./gradlew runNetworkDev` | every server at once, in `run/<server>`, from one task: their output appears live in the one terminal, what you type goes to all of them and `stop` (or Ctrl+C) stops them all, saving their worlds. Needs no particular number of Gradle workers |
 | `./gradlew cleanNetworkRuntime` | deletes `run/` (development worlds and logs) |
-| `./gradlew :core:pump:perfTest` | the PUMP performance suite, reports in `core/pump/build/perf/`; never cached |
-| `./gradlew :core:pump:convertWorld`, `verifyWorld`, `dumpStateTable` | the world tools, see [OPERATIONS.md](pump/OPERATIONS.md) |
+| `./gradlew :core:internal:perfTest` | the PUMP performance suite, reports in `core/internal/build/perf/`; never cached |
+| `./gradlew :core:internal:convertWorld`, `verifyWorld`, `dumpStateTable` | the world tools, see [OPERATIONS.md](pump/OPERATIONS.md) |
 
 ### How `runNetworkDev` works
 
@@ -84,7 +83,7 @@ Some are held back on purpose, so that a routine update does not move them:
    are what the world storage is written against.
 3. `./gradlew spotlessApply build --no-build-cache` (a new google-java-format can reformat sources).
 4. Start a server from its jar and stop it with `stop` (see [the README](../README.md#quick-start)), and
-   for Minestom or zstd-jni also `./gradlew :core:pump:perfTest`.
+   for Minestom or zstd-jni also `./gradlew :core:internal:perfTest`.
 
 The Gradle wrapper, with its checksum (`-L`: the checksum URL redirects, and a redirect page written
 into `gradle-wrapper.properties` makes the wrapper unusable):

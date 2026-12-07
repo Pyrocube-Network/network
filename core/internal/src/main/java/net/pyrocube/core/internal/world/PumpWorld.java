@@ -15,9 +15,9 @@ import net.minestom.server.timer.TaskSchedule;
 import net.pyrocube.core.api.log.Log;
 import net.pyrocube.core.api.world.NbtStore;
 import net.pyrocube.core.api.world.World;
-import net.pyrocube.core.pump.minestom.PumpChunkLoader;
-import net.pyrocube.core.pump.region.BackupReport;
-import net.pyrocube.core.pump.region.PumpStats;
+import net.pyrocube.core.internal.pump.minestom.PumpChunkLoader;
+import net.pyrocube.core.internal.pump.region.BackupReport;
+import net.pyrocube.core.internal.pump.region.PumpStats;
 import org.slf4j.Logger;
 
 /** A {@link World} stored in the PUMP format. */
