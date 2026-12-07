@@ -133,7 +133,8 @@ Information menus (an NPC's "about", a warp list, a help page) do not need Java.
 
 * Buttons show items (drawn by the item system when they name a custom item), and run **actions**:
   open a menu, run a command as the player, open a shop, warp, start a dialogue. Actions are
-  registered types, like quest rewards.
+  registered types, like quest rewards, shared with holograms and dialogues
+  ([holograms §4.7](../holograms/README.md#47-clicks)).
 * `if` uses quest conditions; `else` is what to show when they fail.
 * Data menus are entries of a `menus` registry, validated at start (unknown actions, layouts of the
   wrong size).

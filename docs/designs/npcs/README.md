@@ -3,8 +3,8 @@
 **Status:** Draft, 2026-12-07. **Depends on:** [Registry](../registry/README.md),
 [Menus §4.5](../menus/README.md#45-dialogs) (dialog screens), [Quests](../quests/README.md)
 (conditions, rewards, talk and deliver objectives), [Economy](../economy/README.md) (shops),
-[HUD](../hud/README.md) (tab list). **Code:** `core:api`, package `net.pyrocube.core.api.npc` (not
-written yet).
+[HUD](../hud/README.md) (tab list), [Holograms](../holograms/README.md) (names, placeholders).
+**Code:** `core:api`, package `net.pyrocube.core.api.npc` (not written yet).
 
 ## 1. Purpose
 
@@ -56,7 +56,8 @@ and shops.
 ### 4.2 NPC entities
 
 * Player-shaped NPCs are entities of type player with the skin in their player info, **not listed** in
-  the tab list (X2). Their name is shown by a `TextDisplay` above them, since player name tags are
+  the tab list (X2). Their name is a hologram attached to them
+  ([holograms §4.10](../holograms/README.md#410-holograms-from-code)), since player name tags are
   limited and tied to the tab list.
 * Other NPCs are entities of their type, with a custom name.
 * Visibility per player uses Minestom viewers: NPCs with conditions are not auto-viewable and are shown
@@ -113,21 +114,11 @@ Dialogues are content in the `dialogues` registry:
 
 ### 4.5 Placeholders
 
-Dialogue lines, NPC names and holograms can include values of the player:
-
-| Placeholder | Value |
-|---|---|
-| `{player}` | the player's name |
-| `{money}`, `{money:pyrocube:gems}`, `{bank:pyrocube:coins}` | the game's main currency held, any currency held, a bank balance ([economy §4.21](../economy/README.md#421-costs-and-payments)) |
-| `{skill:pyrocube:mining}` | a skill level |
-| `{quest:pyrocube:spider_trouble:kill_spiders}` | an objective's progress ("7/10") |
-| `{reputation:pyrocube:villagers}` | a reputation tier name (§4.8) |
-
-* Placeholders are registered by systems (`Placeholders.register(key, function)`), resolved on the
-  player's tick thread when the text is sent, and become plain text: a placeholder can never inject
-  formatting or clickable components.
-* Lines can also be **conditional** (`"if": [...]` on a line), so an NPC greets a returning player
-  differently.
+Dialogue lines and NPC names can include values of the player (`{player}`, `{skill:pyrocube:mining}`,
+`{reputation:pyrocube:villagers}`), with the placeholders of
+[holograms §4.4](../holograms/README.md#44-placeholders), where they are defined with the rest of the text
+shown in the world. Lines can also be **conditional** (`"if": [...]` on a line), so an NPC greets a
+returning player differently. Factions register the `{reputation:...}` placeholder (§4.8).
 
 ### 4.6 Travelling merchants
 
@@ -171,13 +162,9 @@ NPCs can walk a path instead of standing still:
 
 ### 4.9 Holograms
 
-Floating text in the world (a leaderboard, an info board, a sign above a portal):
-
-* Holograms are content like NPCs (`content/holograms/<world>.json`): a position and lines of text,
-  with placeholders (§4.5) and leaderboard lines (`{leaderboard:alpha/pyrocube:mining:1-10}`).
-* Each line is a `TextDisplay`; per-player lines (placeholders) are sent per player, shared lines
-  once.
-* Refreshed every 10 seconds when players are within 32 blocks, never otherwise.
+Text, items and blocks in the world (a leaderboard, an info board, a sign above a portal) are their
+own system: [Holograms](../holograms/README.md), with per-player content, pages and clicks. Their content files sit next to
+the NPCs', in `content/holograms/<world>.json`.
 
 ### 4.10 Cutscenes
 

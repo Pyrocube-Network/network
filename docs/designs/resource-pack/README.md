@@ -81,6 +81,9 @@ warning in development (K3).
 * A `space` provider gives negative and positive spaces for small alignments.
 * The HUD and lore use a generated Java class of constants (`HudGlyphs.HEART = "\uE001"`) built from
   the font file, so code never repeats code points.
+* The build also writes the advance width of every glyph of the default font and of the pack's fonts
+  to a table, which holograms use to size their click boxes
+  ([holograms §4.7](../holograms/README.md#47-clicks)).
 
 ### 4.5 Hosting
 
