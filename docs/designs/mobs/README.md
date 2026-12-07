@@ -2,11 +2,11 @@
 
 **Status:** Draft, 2026-12-07. **Depends on:** [Registry](../registry/README.md) (`entities`,
 `loot_tables`), [Stats and combat](../stats/README.md), [Mechanics](../mechanics/README.md) (mob
-abilities), [Regions](../regions/README.md) (spawn zones), the worlds api (`EntityCodec`). **Used by:**
-[quests](../quests/README.md) (kills), [skills](../skills/README.md) (XP, collections),
-[economy](../economy/README.md) (coin drops), [blocks](../blocks/README.md) and fishing (loot tables).
-**Code:** `core:api`, packages `net.pyrocube.core.api.mob` and `net.pyrocube.core.api.loot` (not
-written yet).
+abilities), [Regions](../regions/README.md) (spawn zones), the worlds api (`EntityCodec`). **Used
+by:** [quests](../quests/README.md) (kills), [skills](../skills/README.md) (XP, collections),
+[economy](../economy/README.md) (coin drops), [blocks](../blocks/README.md) and fishing (loot
+tables). **Code:** `core:api`, packages `net.pyrocube.core.api.mob` and `net.pyrocube.core.api.loot`
+(not written yet).
 
 ## 1. Purpose
 
@@ -53,7 +53,7 @@ implemented with Minestom's `EntityCreature`.
                    "params": { "effect": "minecraft:poison", "duration": 60, "amplifier": 0, "on": "target" },
                    "chance": 0.2 } ],
   "loot": "pyrocube:mobs/cave_spider",
-  "coins": 8,
+  "money": 8,
   "skill_xp": { "pyrocube:combat": 12 },
   "equipment": { "main_hand": null },
   "persistent": false
@@ -61,9 +61,13 @@ implemented with Minestom's `EntityCreature`.
 ```
 
 * `stats` feed the combat formula (O2, [stats §4.5](../stats/README.md#45-damage)).
-* `coins` go to the killer's purse; `skill_xp` to their skills; `loot` is rolled for the killer (§4.6).
-* **Nameplate:** the custom name shows `Lv12 Cave Spider 450/500❤`, updated when health changes, at
-  most twice a second.
+* `money` is an amount of the game's main currency, or a bundle naming currencies
+  ([economy §4.21](../economy/README.md#421-costs-and-payments)). A virtual currency goes to the killer's purse; a
+  physical one drops as coins where the mob died, protected for the killer like loot
+  ([economy §4.20](../economy/README.md#420-physical-currencies)). `skill_xp` goes to their skills; `loot` is
+  rolled for the killer (§4.6).
+* **Nameplate:** the custom name shows `Lv12 Cave Spider 450/500❤` (the format is a setting of the
+  game), updated when health changes, at most twice a second.
 
 ### 4.3 AI
 
@@ -250,7 +254,7 @@ Mobs can use custom models instead of a vanilla look:
 
 | Alternative | Why not |
 |---|---|
-| **Vanilla spawning rules** | Minestom has none, and SkyBlock-style games place mobs by area, not by biome and light only. |
+| **Vanilla spawning rules** | Minestom has none, and the games place mobs by area, not by biome and light only. A game that wants vanilla-like spawning defines zones that cover its world. |
 | **Shared drops on the ground** | Players steal each other's drops, and items on the ground are lost on unload. |
 | **Saving every mob** | Thousands of transient entities written with chunks for nothing; zones respawn them. |
 | **A separate formula for magic find per table** | One formula is understandable and testable. |

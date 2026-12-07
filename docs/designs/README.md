@@ -2,11 +2,28 @@
 
 Design documents for the core systems of the network, written **before** their code. Each system has
 one folder, `docs/designs/<system>/`, whose `README.md` is the design. Other files (diagrams, a second
-document for a large part) go in the same folder.
+document for a large part) go in the same folder. Systems are written for **any game** of the network,
+present or future: what a game needs that is its own (its content, its settings, the parts of a
+system it turns on) is chosen by the game and recorded with the game's design, never written into a
+system (principle 14).
 
 A design is about *why*: the requirements, the decisions and the alternatives that lost. Once a system
 is built, the documentation of how to use it goes where the rest of the user documentation is
 (`docs/api/`), and the design stays here as the record of why it is the way it is.
+
+## Games
+
+The systems are shared by every game of the network; each game's design says which ones it relies on
+and what is specific to it.
+
+| Game | Module | What it is |
+|---|---|---|
+| Lobby | `lobby` | Where players arrive: the game selector, no profiles, no progression of its own. |
+| Project Alpha | `alpha` | A skyblock built like a Minecraft modpack: islands, machines, multiblocks, magic, quests. |
+| Project Beta | `beta` | An MMORPG: an open world, classes, dungeons for parties, guilds. |
+
+A new game gets the next letter of the Greek alphabet (`gamma`, `delta`, ...) as module, server id
+and game id.
 
 ## Designed systems
 
@@ -17,7 +34,7 @@ Grouped by layer. A system depends only on those above it or beside it, never on
 | System | Status | What it is |
 |---|---|---|
 | [Registry](registry/README.md) | Draft | Every kind of content the network adds (items, blocks, entities, mechanics, quests, data sections, ...) by string id. Frozen once the server starts; definitions are published for the web API. |
-| [Storage](storage/README.md) | Draft | Player data in MongoDB: accounts, profiles and members as in SkyBlock-style games, one section per system, a lease so only one server writes a player, no loss when the database fails. |
+| [Storage](storage/README.md) | Draft | Player data in MongoDB: accounts, and the profiles and members a game chooses to have, one section per system, a lease so only one server writes a player, no loss when the database fails, an optional Valkey cache that can never serve old data. |
 | [Network messaging](messaging/README.md) | Draft | Typed messages between servers and proxies over MongoDB change streams, request and reply, and presence (which server a player is on). |
 | [Servers](servers/README.md) | Draft | Instances register themselves; the proxy discovers and routes to them; transfers, draining for deploys, and background jobs that run on exactly one server. |
 | [Permissions and ranks](permissions/README.md) | Draft | Permission nodes, ranks with inheritance and expiry, grants stored outside sessions so staff and the store can change them live; one answer for game servers and the proxy. |
@@ -30,7 +47,7 @@ Grouped by layer. A system depends only on those above it or beside it, never on
 | [HUD](hud/README.md) | Draft | One owner for the action bar, sidebar, tab list, boss bars and titles, which every system writes through. |
 | [Menus](menus/README.md) | Draft | Chest menus from layout strings, buttons, safe input slots, live refresh, and dialog screens with one-time answers. |
 | [Regions](regions/README.md) | Draft | Areas of a world with flags (PvP, building, abilities, entry, regenerating blocks), enter and leave events. |
-| [Social](social/README.md) | Draft | Chat channels and filtering, private messages, friends, parties, co-op invitations, privacy and ignoring. |
+| [Social](social/README.md) | Draft | Chat channels and filtering, private messages, friends, parties, invitations to shared profiles, privacy and ignoring. |
 | [Resource pack](resource-pack/README.md) | Draft | One reproducible pack built from the repository, checked against the content, hosted by the web API, required at join. |
 
 ### Content
@@ -50,15 +67,15 @@ Grouped by layer. A system depends only on those above it or beside it, never on
 |---|---|---|
 | [Quests and advancements](quests/README.md) | Draft | One per-player progression engine: quests with stages, objectives and rewards; advancements shown in the vanilla advancement screen. |
 | [Skills and collections](skills/README.md) | Draft | XP and levels by activity, collections of gathered items with tiers, unlocks, leaderboards. |
-| [Economy](economy/README.md) | Draft | Purse, bank and bought currencies, trades, the mailbox, NPC shops, the auction house, the ledger and duplicate detection. |
-| [Islands](islands/README.md) (skyblock) | Draft | One PUMP world per profile, stored in GridFS, hosted by one instance at a time through a lease, unloaded when empty. |
+| [Economy](economy/README.md) | Draft | One engine for every game: currencies of any number, virtual (purses, wallets) or physical (coin items), chosen by each game; the parts a game opens (trades, NPC shops, bank, auction house, bazaar); the mailbox, the ledger and duplicate detection. |
+| [Islands](islands/README.md) | Draft | Worlds owned by a profile (islands in Project Alpha, and whatever another game builds from a template): one PUMP world per profile, stored in GridFS, hosted by one instance at a time through a lease, unloaded when empty. |
 
 ### Network edges
 
 | System | Status | What it is |
 |---|---|---|
 | [Moderation](moderation/README.md) | Draft | Punishments with reason ladders, enforced at the proxy; reports, staff tools, inventory snapshots restored through the mailbox, the chat filter, the audit trail. |
-| [Web API](web-api/README.md) | Draft | A public, read-only HTTP API in the style of the Hypixel API: players, profiles, inventories, quests, and the definitions of the content. |
+| [Web API](web-api/README.md) | Draft | A public, read-only HTTP API for every game: players, profiles, inventories, quests, markets, and the definitions of the content. |
 
 **Status:** *Proposed* when the need is known but nothing is designed, *Draft* while it is being
 discussed, *Accepted* when it is agreed and can be built, *Implemented* when the code matches it,
@@ -74,7 +91,7 @@ Each step needs only the steps before it, and ends with something playable or te
 3. **Items, stats, mechanics, regions**: holding, fighting with and using custom items in safe areas.
 4. **Mobs and loot, blocks, resource pack**: something to fight and mine, and how it all looks.
 5. **Skills, recipes, quests, NPCs**: progression.
-6. **Economy, social, islands**: the skyblock loop.
+6. **Economy, social, islands**: trading and owned worlds, the loop of Project Alpha.
 7. **Moderation, web API**: before opening to the public.
 
 ## How the systems fit together
@@ -92,11 +109,12 @@ Each step needs only the steps before it, and ends with something playable or te
            ▼                                          ▼                                  ▼
   ┌──────────────────────────────────────────────────────────────────────────────────────────────┐
   │ MongoDB (replica set): player data, shared data, messages (change streams), GridFS           │
+  │ Valkey (optional): a cache of saved members, peeks and API responses, never the truth        │
   └──────────────────────────────────────────────────────────────────────────────────────────────┘
            ▲ load at join, save in the background, publish definitions at start,
            │ messages, leases (players, islands, jobs)
   ┌────────┴─────────────────────────────────────────────────────────────────────────────────────┐
-  │ a game server (lobby, skyblock-1, skyblock-2, mmorpg-1, ...)                                  │
+  │ a game server (lobby, alpha-1, alpha-2, beta-1, ...)                                          │
   │                                                                                               │
   │  registries ── items ── modifiers, stats ── combat ◄── mobs, loot tables                      │
   │      │           └── abilities ──► mechanics                                                  │
@@ -177,6 +195,12 @@ one says so and says why.
     allow-lists, never raw documents, and it respects each player's API settings.
 13. **Messages are notifications, storage is the truth.** A lost message may delay something, never
     lose it ([messaging §2](messaging/README.md#2-requirements)).
+14. **Systems are for any game.** No system names a game, a game's content or a game's mode. A system
+    offers mechanisms and parts; each game declares its content, chooses the parts it opens and sets
+    their values in `onInitialize` and its content files, and its design records those choices. Lists of
+    values in a design (rarities, skills, stats, currencies, bank tiers) are examples or defaults, not
+    the network's fixed list. The test: a new game must be possible without changing a system's
+    code.
 
 ## Writing a design
 
@@ -194,6 +218,6 @@ Use the sections of the existing designs, so every design can be read the same w
 Code in a design is a sketch of the api, to make the decisions concrete. It is not the
 implementation, and names can change when it is built.
 
-**Not designed yet**, to come when the games need them: classes of the mmorpg, dungeon content on top
+**Not designed yet**, to come when the games need them: classes of Project Beta, dungeon content on top
 of runs ([servers §4.11](servers/README.md#411-runs)), a large storage network for islands, and
 client-side anti-cheat.

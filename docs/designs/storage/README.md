@@ -2,21 +2,26 @@
 
 **Status:** Draft, 2026-12-07. **Depends on:** [Registry](../registry/README.md) (data sections).
 **Code:** the api in `core:api`, package `net.pyrocube.core.api.data`; the MongoDB implementation in
-`core:internal`, package `net.pyrocube.core.internal.data`, found with a `ServiceLoader` (not written
-yet). **Used by:** [items](../items/README.md) (inventories), [quests](../quests/README.md) (progress),
+`core:internal`, package `net.pyrocube.core.internal.data`, found with a `ServiceLoader` (not
+written yet). An optional Valkey cache in front of MongoDB (§5.12). **Used by:**
+[items](../items/README.md) (inventories), [quests](../quests/README.md) (progress),
 [mechanics](../mechanics/README.md) (long cooldowns), the [web API](../web-api/README.md) (reads),
 and every later system with player state.
 
 ## 1. Purpose
 
 Player data must follow the player across the network: between instances of one game
-(`skyblock-1`, `skyblock-2`), and between games (rank, settings and achievements from the lobby to
-the mmorpg). The per-world store that exists today (`world.players()`, PUMP files on one server's
+(`alpha-1`, `alpha-2`), and between games (rank, settings and achievements from the lobby to
+beta). The per-world store that exists today (`world.players()`, PUMP files on one server's
 disk) cannot do that.
 
 This design puts player data in MongoDB. It says how the data is organised (accounts, profiles,
 members, and one section per system), how servers load and save it so that two servers never write
-the same player, what happens when MongoDB fails, and how the web API can read it without game code.
+the same player, what happens when MongoDB fails, how the web API can read it without game code, and
+how an optional Valkey cache takes repeated reads off MongoDB without ever serving old data.
+
+Storage knows no game. Whether a game has profiles, how many a player may have and whether they can
+be shared are choices of the game (§4.1, §4.6).
 
 ## 2. Requirements
 
@@ -26,19 +31,20 @@ the same player, what happens when MongoDB fails, and how the web API can read i
 | S2 | **Never two writers.** A server that no longer owns a player cannot overwrite their data. No duplicated items, no rollbacks. |
 | S3 | Gameplay never waits for the database: data is in memory while the player is online. |
 | S4 | No silent loss: a save that cannot reach MongoDB is retried and, as a last resort, written to the local disk. |
-| S5 | Several profiles per player and game, and profiles shared by several players (co-op), as in SkyBlock-style games. |
+| S5 | A game chooses its profiles: none (the lobby, accounts only), one per player, several per player (saves, characters), and whether several players can share one (co-op). |
 | S6 | Each system owns its part of the data and adds or changes it without touching storage code. Data of systems a server does not run is kept unchanged. |
 | S7 | Data is stored as readable, queryable documents, except item stacks. The web API can serve it without game code. |
 | S8 | The layout of the data can change without migrating the database: old documents are read forever. |
 | S9 | Item stacks go through storage and come back exactly as they were. |
-| S10 | Development and tests work without a MongoDB server. |
+| S10 | Development and tests work without a MongoDB or Valkey server. |
+| S11 | A cache can only make reads faster. Lost, stale or unreachable, it never changes what is loaded or saved. |
 
 ## 3. Non-goals
 
 | Not in this design | Who does it |
 |---|---|
 | World data: chunks, blocks, machines, entities | PUMP, as today ([WORLDS.md](../../api/WORLDS.md)) |
-| Island worlds of skyblock | [islands](../islands/README.md) |
+| Island worlds of alpha | [islands](../islands/README.md) |
 | Messages between servers: co-op invites, friends, "your bank changed" | [network messaging](../messaging/README.md) |
 | The rules of money: bank, trades, auctions, the audit log | [economy](../economy/README.md). This design gives it atomic operations and saves of several players at once (§5.6, §5.7). |
 | History and analytics (what a player had last week) | backups and, later, an audit log |
@@ -50,21 +56,23 @@ the same player, what happens when MongoDB fails, and how the web API can read i
 
 ```
 account                  one per Minecraft account (UUID)            collection players
- └─ profiles of a game   skyblock: up to N per player, co-op         collection profiles
+ └─ profiles of a game   as many as the game allows, maybe shared    collection profiles
      └─ member           one per player of a profile                 collection members
 ```
 
 | Term | Meaning |
 |---|---|
 | **Account** | Everything about a player that is the same in every game: name, first and last join, rank, settings, API settings, network-wide achievements. |
-| **Game** | A kind of server that has profiles: `skyblock`, `mmorpg`. The lobby is not a game: it only uses accounts. All instances of a game share its profiles. |
+| **Game** | A kind of server that has profiles, by its game id (`alpha`, `beta`, ...). The lobby is not a game: it only uses accounts. All instances of a game share its profiles. |
 | **Profile** | One save of a game. A player can have several per game and plays one at a time, the *selected* one. In a co-op, several players are members of one profile. |
 | **Member** | One player's part of one profile: inventory, quest progress, skills, and so on. |
 | **Section** | The data of one system inside an account or a member, under the system's id: `pyrocube:inventory`, `pyrocube:quests`. |
 | **Lease** | Which server may write a player's data, and until when (§5.1). |
 
-The model is the one of SkyBlock-style games (a player, their profiles, the members of a profile),
-so the web API can be shaped like the Hypixel API ([web API §6](../web-api/README.md#6-endpoints)).
+The model covers what games need with one shape: a game with one save per player has one profile per
+player and one member in it; a game with characters or several saves has several profiles; a game with
+shared saves has several members in a profile. The web API serves every game with the same endpoints
+([web API §6](../web-api/README.md#6-endpoints)).
 
 ### 4.2 Collections
 
@@ -77,10 +85,10 @@ so the web API can be shaped like the Hypixel API ([web API §6](../web-api/READ
   nameLower: "notch",                                   // for lookups by name
   firstJoin: ISODate("2026-12-01T18:00:00Z"),
   lastJoin: ISODate("2026-12-07T10:00:00Z"),
-  lease: { server: "skyblock-2", until: ISODate("2026-12-07T10:02:00Z") },   // or null (§5.1)
-  online: { server: "skyblock-2", game: "skyblock", since: ISODate(…) },     // presence, set and cleared with the lease (messaging §4.5)
+  lease: { server: "alpha-2", until: ISODate("2026-12-07T10:02:00Z") },   // or null (§5.1)
+  online: { server: "alpha-2", game: "alpha", since: ISODate(…) },     // presence, set and cleared with the lease (messaging §4.5)
   version: 418,                                         // increased by every save
-  selected: { skyblock: "e6c1…", mmorpg: "41aa…" },     // the selected profile of each game
+  selected: { alpha: "e6c1…", beta: "41aa…" },     // the selected profile of each game
   api: { inventory: true, quests: true, bank: false },  // what the web API may show (web API §7)
   sections: {                                           // sections of scope ACCOUNT
     "pyrocube:settings": { chatPings: true },
@@ -95,13 +103,13 @@ so the web API can be shaped like the Hypixel API ([web API §6](../web-api/READ
 ```
 {
   _id: "e6c1d1f0-…",                                    // random UUID
-  game: "skyblock",
+  game: "alpha",
   name: "Mango",                                        // shown in menus; chosen or generated
   created: ISODate("2026-12-01T18:00:05Z"),
   members: ["069a79f4-…", "853c80ef-…"],                // player UUIDs; more than one is a co-op
   deleted: null,                                        // or the date it was deleted (§4.6)
   shared: {                                             // changed only with atomic operations (§5.7)
-    "pyrocube:bank": { coins: 1250000 }
+    "pyrocube:bank": { balances: { "pyrocube:coins": 1250000 } }
   },
   schema: 1
 }
@@ -126,7 +134,8 @@ so the web API can be shaped like the Hypixel API ([web API §6](../web-api/READ
   },
   index: {                                              // written with the containers (§4.5)
     items: ["pyrocube:flame_sword", "pyrocube:enchanted_diamond"],
-    uniques: ["9b1e2c4a-…"]
+    uniques: ["9b1e2c4a-…"],
+    money: { "pyrocube:crowns": 152340 }                // value of physical coins held (economy §4.20)
   },
   schema: 1
 }
@@ -180,7 +189,7 @@ public record DataSection<T>(
 | Rule | Why |
 |---|---|
 | **One system owns a section.** No other system writes it, and others read it only through the owner's api. | Data has one meaning and one place where it is changed. |
-| **Unknown sections are kept.** A server saves only the sections it has registered, with one `$set` per section, so sections of systems it does not run are never touched. | S6, [principle 3](../README.md#principles-every-design-follows). The lobby saves the account without knowing the skyblock sections. |
+| **Unknown sections are kept.** A server saves only the sections it has registered, with one `$set` per section, so sections of systems it does not run are never touched. | S6, [principle 3](../README.md#principles-every-design-follows). The lobby saves the account without knowing the alpha sections. |
 | **The codec reads every past layout.** New fields are optional with a default (`StructCodec` optional fields). An incompatible change adds `v: 2` inside the section, and the codec reads both versions. | S8: no migration of the database, old members are read when they log in. |
 | **Encoded values are plain JSON types**: strings, numbers, booleans, documents, arrays, dates. UUIDs and keys are strings. Item stacks are the one exception (§4.5). | S7: readable in tools, queryable, and the web API can turn them into JSON without game code. |
 | **A section has an API category**, or none. Several sections can share a category (`inventory` covers the inventory and the ender chest sections). | The web API shows a section only if the player allows its category ([web API §7](../web-api/README.md#7-privacy)). A section without category is never public. |
@@ -216,9 +225,10 @@ stack converted to BSON and back would come back with ints where it had bytes, a
 equal to, or stack with, an identical stack (S9). Stored as NBT, it comes back exactly. MongoDB
 compresses data on disk (WiredTiger's block compression), so the NBT is not compressed again.
 
-**The `index` field** is written whenever containers are saved: the ids of every custom item and the
-uuid of every unique item in the member's containers. Queries about items (duplicates, who holds what)
-use it without decoding NBT.
+**The `index` field** is written whenever containers are saved: the ids of every custom item, the
+uuid of every unique item, and the value of the coins of each physical currency
+([economy §4.20](../economy/README.md#420-physical-currencies)) in the member's containers. Queries about items
+(duplicates, who holds what, the money supply) use it without decoding NBT.
 
 ### 4.6 Profiles: creating, selecting, deleting
 
@@ -260,20 +270,24 @@ public static final DataSection<SkillData> SKILLS = DataSection.member(Key.key("
 
 ### 4.8 Profile modes
 
-A profile has a **mode**, chosen when it is created and never changed afterwards:
+A profile can have a **mode**, chosen when it is created and never changed afterwards. Modes are
+entries of a `profile_modes` registry, declared by each game as content; a game that declares none
+has only `pyrocube:normal`, which restricts nothing.
 
-| Mode | Rules |
-|---|---|
-| `normal` | everything |
-| `ironman` | no trades, no buying from the auction house or the bazaar, co-op only with other ironman profiles. Selling is allowed. Every item is earned. |
-| `solo` | no co-op members; otherwise normal |
+```json
+{ "id": "pyrocube:solo", "name": "Solo", "icon": "pyrocube:solo_icon",
+  "restrictions": ["pyrocube:no_coop"] }
+```
 
-* Stored as `profiles.mode`. Modes are entries of a small `profile_modes` registry, so a game can add
-  its own (a hardcore mode with one life).
-* Systems that care ask `profile.mode()`: the economy
-  ([economy §4.17](../economy/README.md#417-ironman-profiles)), co-op invitations, and the HUD (an icon
-  next to the name).
-* The mode is public in the web API, with the profile.
+* A mode is a name, an icon and a list of **restrictions**: keys that systems check by name, never
+  the mode itself. Storage checks `pyrocube:no_coop` (no other members) and `pyrocube:coop_same_mode`
+  (members only from profiles of the same mode); the economy checks its own
+  ([economy §4.17](../economy/README.md#417-profile-mode-restrictions)); a game can add restrictions and check
+  them in its code (a mode with one life).
+* So a self-sufficient mode, a solo mode or a hardcore mode are combinations of restrictions, and no
+  system changes when a game adds one.
+* Stored as `profiles.mode`. The HUD shows the mode's icon next to the name, and the mode is public in
+  the web API, with the profile.
 
 ### 4.9 Profile slots and recovery
 
@@ -316,7 +330,7 @@ and releasing the lease clears it. An expired lease means offline, whatever `onl
 
 | | |
 |---|---|
-| **Server id** | `SERVER_ID` (`skyblock-2`), unique among running instances. A server that restarts keeps its id. |
+| **Server id** | `SERVER_ID` (`alpha-2`), unique among running instances. A server that restarts keeps its id. |
 | **Length** | 2 minutes. |
 | **Renewal** | Every 30 seconds, one `updateMany({ "lease.server": <me> }, …until: $$NOW + 2 min)` renews the leases of every player on the server at once. |
 | **Release** | After the final save when the player leaves: `updateOne({ _id, "lease.server": <me> }, { $set: { lease: null } })`. |
@@ -337,7 +351,8 @@ AsyncPlayerConfigurationEvent      (not on a tick thread: blocking is allowed he
   1. acquire the lease ── held elsewhere ──► retry every 250 ms for up to 10 s
                                             ──► still held: kick "Your profile is still being saved, try again"
   2. load (or create) the players document
-  3. on a game server: load the selected profile and member (or create the first profile)
+  3. on a game server: load the selected profile and member (or create the first profile); the member
+     comes from the cache when it provably matches MongoDB (§5.12)
   4. decode every registered section with its codec; keep unknown sections as they are
   5. set the spawning instance
 PlayerSpawnEvent                    (tick thread)
@@ -375,6 +390,8 @@ when a system asks for it with `save()` after something valuable (a trade, a pur
    * `members`: `updateOne({ _id }, { $set: { "sections.<id>": … for each MEMBER section, index: …,
      savedAt: $$NOW } })`.
 3. Commit. The driver's `withTransaction` retries the transient errors MongoDB reports.
+4. Copy the saved member to the cache, with the version it was saved at (§5.12). A failure here is
+   only logged: the save is already safe in MongoDB.
 
 | Decision | Why |
 |---|---|
@@ -395,7 +412,8 @@ Development uses a single-node replica set (§8).
 
 ### 5.5 Leaving and switching profile
 
-* **Leaving** (`PlayerDisconnectEvent`): final save, then release the lease.
+* **Leaving** (`PlayerDisconnectEvent`): final save, copy to the cache, then release the lease, so the
+  next server finds the copy (§5.12).
 * **Switching profile:** save, load the other member, apply it. The lease is kept throughout.
 * **Moving to another server:** the same as leaving here and joining there; the lease is what orders
   the two.
@@ -424,7 +442,8 @@ Many features show another player's data without playing as them: viewing a prof
 
 * `Players.peek(uuid, game)` returns a **read-only view**: the account, the selected profile and its
   members, decoded with the same section codecs. It never takes a lease and has no `save`.
-* Views are cached for 30 seconds per player, so a menu opened by ten players is one read.
+* Views are cached for 30 seconds per player, in Valkey so every server shares them (§5.12), or in the
+  server's memory without it. A menu opened by ten players on five servers is one read.
 * A peek of a player who is online on **this** server returns their live data instead, read on their
   tick thread, so it is never older than what they see.
 * What a view shows to another player respects the owner's API categories
@@ -442,7 +461,7 @@ Players can ask for a copy of their data, or for its removal.
   then deletes their account and member documents, removes them from co-op profiles, and replaces
   their uuid with a one-way hash in records that must stay for others (ledger lines of a trade with
   another player, auction history). Punishments kept for legal reasons are listed in the export
-  first. The action is recorded in `staff_actions`
+  first. The player's cache entries are deleted (§5.12). The action is recorded in `staff_actions`
   ([moderation §4.8](../moderation/README.md#48-audit)).
 * Both run as jobs, not on a tick thread, and report when done.
 
@@ -468,6 +487,57 @@ Every server exports, on its metrics endpoint ([servers §4.13](../servers/READM
 | leases lost | a sign of clock or network trouble |
 | document sizes per collection (sampled) | members growing toward the 16 MB document limit |
 | upgraders run per section (§4.7) | how much old data is still out there |
+| cache hits, misses by reason (absent, older version), errors, command durations (§5.12) | whether the cache earns its keep, and a failing Valkey |
+
+### 5.12 Cache in Valkey
+
+MongoDB stays the only truth. An optional **Valkey** server keeps copies of what is read again and
+again, so those reads do not reach MongoDB. Anything in it can be lost, old or unreachable at any
+moment, at no cost but a slower read (S11).
+
+| Key | Value | Written | Read | Lifetime |
+|---|---|---|---|---|
+| `storage:member:<player uuid>` | the member document of the player's last save, its profile id, and the `players.version` that save committed | after every committed save (§5.4), before the lease is released | at join, instead of reading `members` (§5.2) | 1 hour |
+| `storage:peek:<player uuid>:<game>` | the documents of a read-only view (§5.8) | after a peek read them from MongoDB | by `Players.peek` on every server | 30 seconds |
+| `webapi:<url>` | a web API response and its ETag | by the web API ([web API §9](../web-api/README.md#9-freshness-and-caching)) | by every instance of the web API | 60 seconds |
+
+Values are BSON compressed with zstd, the codec PUMP already uses, so a member full of items costs a
+few kilobytes.
+
+**The version check.** A cached member is a copy of saved data, and loading an older copy would be a
+rollback (S2). So a copy is used only when it is provably what MongoDB holds:
+
+1. Every save increments `players.version` in the transaction that writes the member (§5.4). Every
+   other writer of a member (`storage-replay`, a restore, an erasure) holds the lease, and acquiring
+   the lease increments it too (§5.1). Renewing and releasing a lease do not change it.
+2. The cache entry carries the `version` its save committed.
+3. At join, the lease is acquired in MongoDB as before (a lease is never cached), and the acquire
+   returns the document as it was **before** the update: its `version` is the one of the last write
+   to the player.
+4. The copy is used only if its version equals that version, its profile is the selected profile, and
+   the profile, always read from MongoDB, still lists the player. Otherwise the member is read from
+   MongoDB.
+
+An equal version proves that nothing was written after the copy was made. A copy that was never
+written (a crash between the commit and the copy, an eviction, a restarted Valkey) leaves an older
+version or nothing, and the join reads MongoDB. Only the last save can match, so one entry per player
+is enough.
+
+**Not cached:** leases and presence (they must be atomic and current), profiles and their shared data
+(other servers change them at any time, §5.7), and every collection that more than one server writes
+(mail, wallets, markets). Caching them would need invalidation, and a missed invalidation is exactly
+the old data S11 forbids.
+
+**Running it:**
+
+* One Valkey for the network, used by every server and by the web API. It needs no persistence
+  (`save ""`, `appendonly no`) and evicts the least recently used keys when full
+  (`maxmemory-policy allkeys-lru`); losing it costs reads, never data.
+* Every command has a 100 ms timeout. After a failure the cache is skipped for 10 seconds (§6).
+* Copies are written on the save's virtual thread, after the commit, so a slow Valkey delays the
+  release of a lease by at most the timeout and never delays a save.
+* Without `VALKEY_URI` (§8) nothing is cached in Valkey: joins read MongoDB, and peeks and the web API
+  keep their caches in each process's memory. The network is correct either way.
 
 ## 6. Failures
 
@@ -481,6 +551,8 @@ Every server exports, on its metrics endpoint ([servers §4.13](../servers/READM
 | The server stops and MongoDB is unreachable | each unsaved session is retried for up to 30 seconds, then written to `failed-saves/<uuid>-<time>.bson` and logged as an error. An operator tool, `storage-replay`, writes them back if the lease and version still allow, and otherwise shows the difference. |
 | The lease was lost (another server took it after an expiry) | the save writes nothing; the session is written to `failed-saves/` for inspection; the player is kicked if still online here |
 | A document would exceed 16 MB | MongoDB refuses the save; handled as a failed save. The warnings of §4.4 come long before. |
+| Valkey unreachable or slow | every cache command gives up after 100 ms; the cache is skipped for 10 seconds and everything is read from MongoDB; logged as a warning at most once a minute. Players notice nothing but slower joins. |
+| The cache holds an older member (a crash between the commit and the copy, a restarted Valkey) | its version does not match, so it is ignored and the member is read from MongoDB (§5.12) |
 
 The principle: **never write without the lease, never drop data that could not be written.**
 
@@ -521,7 +593,7 @@ public final class Players {
 }
 ```
 
-A server says which game its profiles belong to in `onInitialize` (`profiles("skyblock")`); the
+A server says which game its profiles belong to in `onInitialize` (`profiles("alpha")`); the
 lobby says nothing and only loads accounts. Systems register their sections in `onInitialize`, like
 any content:
 
@@ -539,6 +611,7 @@ QuestLog log = Players.data(player).get(QUESTS);
 | `MONGO_URI` | none | The connection string. Unset in development (`minestom.development`): storage runs in memory, data is lost at stop, and a warning is logged. Unset otherwise: the server refuses to start. |
 | `MONGO_DATABASE` | `pyrocube` | |
 | `SERVER_ID` | `<server name>-<4 random characters>` | The owner of the leases (§5.1). Set it for every production instance, and keep it across restarts. |
+| `VALKEY_URI` | none | The cache (§5.12), `redis://user:password@host:6379`. Unset: no shared cache, everything is read from MongoDB. |
 
 For a local MongoDB that supports transactions, a single-node replica set:
 
@@ -546,6 +619,13 @@ For a local MongoDB that supports transactions, a single-node replica set:
 docker run -d --name pyrocube-mongo -p 27017:27017 mongo --replSet rs0
 docker exec pyrocube-mongo mongosh --eval 'rs.initiate()'
 MONGO_URI='mongodb://localhost:27017/?replicaSet=rs0&directConnection=true' ./gradlew runNetworkDev
+```
+
+And a local cache, when testing it:
+
+```
+docker run -d --name pyrocube-valkey -p 6379:6379 valkey/valkey --save "" --appendonly no
+VALKEY_URI='redis://localhost:6379' ./gradlew runNetworkDev
 ```
 
 ## 9. Where the code lives
@@ -556,10 +636,12 @@ MONGO_URI='mongodb://localhost:27017/?replicaSet=rs0&directConnection=true' ./gr
 | The item container codec (NBT in a binary field) | `core:api` | `net.pyrocube.core.api.item` |
 | MongoDB storage, the BSON transcoder, leases, failed saves, `storage-replay` | `core:internal` | `net.pyrocube.core.internal.data` |
 | In-memory storage, for development and tests | `core:internal` | `net.pyrocube.core.internal.data` |
+| The Valkey cache, the version check | `core:internal` | `net.pyrocube.core.internal.data.cache` |
 | `org.mongodb:mongodb-driver-sync` | `core:internal` only | |
+| `redis.clients:jedis` (Valkey speaks the same protocol) | `core:internal` only | |
 
 The **sync driver** is used, on virtual threads: blocking calls are cheap on Java 25, and the code
-reads top to bottom, like the rest of the network.
+reads top to bottom, like the rest of the network. The cache client is blocking for the same reason.
 
 ## 10. Alternatives considered
 
@@ -573,16 +655,22 @@ reads top to bottom, like the rest of the network.
 | **Reactive Streams driver** | Virtual threads make blocking calls cheap; the sync driver is simpler to read and debug. |
 | **MongoDB's POJO codecs, or mapping each section by hand to `Document`** | Minestom codecs already describe data, and one codec also gives JSON for tests and data files. |
 | **Everything as NBT blobs** | Not queryable, and the web API would need game code to decode it (S7). Only item stacks need NBT. |
-| **A Redis cache in front of MongoDB** | MongoDB is only read when a player joins. Add a cache if joins ever become the bottleneck. |
+| **Invalidating cache entries on every write, instead of a version check** | Every writer must remember to invalidate, and a crash between a write and its invalidation leaves a stale copy, which is a rollback. The version check needs nothing from writers. |
+| **Writing to Valkey first and to MongoDB later (write-behind)** | Valkey would hold data MongoDB does not have: it would need persistence, replicas and backups, and S2 and S4 would depend on it. |
+| **Caching profiles, shared data and leases** | Changed by several servers at once with atomic operations; a copy would be old as soon as it is read. They are small and cheap to read. |
+| **Only caches in each process's memory** | What peeks and the web API had: each instance pays its own reads, and nothing helps joins, which move between servers. They remain the fallback without Valkey. |
+| **Redis instead of Valkey** | The same protocol and commands; Valkey is the BSD-licensed, community-run fork. The client works with both, so the choice is a URL. |
+| **Valkey GLIDE as the client** | Valkey's official client, but its core is a native library per platform and its api is asynchronous. Jedis is plain Java and blocking, like the MongoDB driver, and the cache uses three commands (`GET`, `SET` with an expiry, `DEL`). |
 
 ## 11. Open questions
 
 | # | Question | Default until answered |
 |---|---|---|
-| Q1 | How many profiles per player and game, and members per co-op? | 5 profiles, 5 members |
+| Q1 | How many profiles per player, and members per profile, in each game? | settings of each game (§4.6); default 5 profiles and 5 members |
 | Q2 | How long are deleted profiles kept before they are removed? | 30 days |
 | Q3 | Hosting and backups: MongoDB Atlas or self-hosted? Is point-in-time recovery required? | a three-node replica set with daily backups |
-| Q4 | Does the lobby show game data (a skyblock level in the tab list)? | If so, it reads members without a lease (read only), which needs no change to this design. |
+| Q4 | Does the lobby show game data (an alpha level in the tab list)? | If so, it reads members without a lease (read only), which needs no change to this design. |
+| Q5 | Valkey hosting and size | one node next to MongoDB, 1 GB, no replica: losing it only costs reads |
 
 ## 12. Testing plan
 
@@ -600,3 +688,8 @@ Against the in-memory storage, and the same tests against a real MongoDB replica
   server stop produces `failed-saves/` files that `storage-replay` writes back.
 * **Shared data:** two servers adding to the bank at the same time both count; a withdrawal larger
   than the balance fails.
+* **Cache:** a member cached at version N is used when the acquire returns N, and ignored when it
+  returns anything else; a save whose copy to the cache fails is still loaded correctly from MongoDB;
+  a member written by `storage-replay` after the last cached save is never replaced by the copy; with
+  Valkey stopped, joins work and take at most the timeout longer; every test of this plan passes with
+  and without a cache.

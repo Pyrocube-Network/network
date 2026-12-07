@@ -1,11 +1,11 @@
 # Regions
 
-**Status:** Draft, 2026-12-07. **Depends on:** [Registry](../registry/README.md).
-**Used by:** [stats and combat](../stats/README.md) (PvP), [mechanics](../mechanics/README.md)
-(abilities that are not allowed somewhere), [islands](../islands/README.md) (who may build),
+**Status:** Draft, 2026-12-07. **Depends on:** [Registry](../registry/README.md). **Used by:**
+[stats and combat](../stats/README.md) (PvP), [mechanics](../mechanics/README.md) (abilities that
+are not allowed somewhere), [islands](../islands/README.md) (who may build),
 [mobs](../mobs/README.md) (spawn zones), [quests](../quests/README.md) (areas to reach),
-[HUD](../hud/README.md) (the location line), [blocks](../blocks/README.md) (mining areas).
-**Code:** `core:api`, package `net.pyrocube.core.api.region` (not written yet).
+[HUD](../hud/README.md) (the location line), [blocks](../blocks/README.md) (mining areas). **Code:**
+`core:api`, package `net.pyrocube.core.api.region` (not written yet).
 
 ## 1. Purpose
 
@@ -30,7 +30,7 @@ instead of keeping its own list of coordinates.
 
 * **Protection plugins' full feature set** (per-player claims, rent, selling plots). Islands are the
   only player-owned areas, and they are whole worlds ([islands](../islands/README.md)).
-* **Arbitrary shapes.** Unions of boxes cover the maps of SkyBlock-style games.
+* **Arbitrary shapes.** Unions of boxes cover the maps the games need.
 * **Regions that move.**
 
 ## 4. Design
@@ -185,13 +185,15 @@ What happens when a player dies is a region flag, `death`:
 | Value | Effect |
 |---|---|
 | `keep` (default for hubs and islands) | nothing lost; respawn at the region's or world's spawn |
-| `lose_coins` | lose half of the purse (capped), shown on the death screen; a sink |
+| `lose_money` | lose half of the game's main currency (capped), shown on the death screen. A virtual purse loses it (a sink); physical coins are dropped where the player died, for anyone to pick up ([economy §4.20](../economy/README.md#420-physical-currencies)) |
 | `drop_items` | (PvP arenas) items flagged as droppable drop for the killer; others are kept |
 
 * `respawn` sets where to respawn (the region's warp, the world spawn, the island).
-* Persistent buffs can soften death rules (a buff that keeps the purse,
+* Persistent buffs can soften death rules (a buff that keeps the money,
   [stats §4.14](../stats/README.md#414-persistent-buffs)).
-* Every death and what it cost is written to the ledger as a `destroy` with the reason `death`.
+* Every death and what it cost is written to the ledger with the reason `death`: a `destroy` for
+  virtual money and items, the value of the dropped coins for physical money.
+* The values of `death` are the default set; a game adds its own and handles them in its code.
 
 ## 5. Where the code lives
 

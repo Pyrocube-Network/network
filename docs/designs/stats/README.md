@@ -10,9 +10,11 @@ allowed), [HUD](../hud/README.md) (the action bar). **Used by:** [mechanics](../
 ## 1. Purpose
 
 Minestom has no vanilla combat: no damage, no armour, no health regeneration, no death screen logic
-beyond what a server writes. SkyBlock-style games also need far more than vanilla: health in the
-hundreds or thousands, defense, strength, critical hits, mana for abilities, speed, and stats for
-gathering (mining speed, fortune).
+beyond what a server writes. Games want more than vanilla, and each wants its own numbers: health in
+the hundreds or thousands, defense, strength, critical hits, mana for abilities, speed, stats for
+gathering (mining speed, fortune), or a game close to vanilla with 20 health and no mana. This design
+gives the mechanism and a default set; each game registers the stats it uses and can replace the
+damage formula.
 
 This design defines **stats** (what they are, where their values come from, how a player's total is
 computed and kept up to date), the two **resources** (health and mana), the **damage formula** shared
@@ -25,7 +27,7 @@ by players and mobs, the **combat flow** from a hit to a kill, and how all of it
 | C1 | A player's stats come from many sources (base, held item, armour, accessories, skills, temporary boosts) and are added up in one place. |
 | C2 | Totals are recomputed only when a source changes, never every tick. |
 | C3 | Health and mana are our own numbers, independent of vanilla's 20 health points. |
-| C4 | One damage formula, used for players and mobs, in one function. |
+| C4 | One damage formula per game, used for players and mobs, in one function. The game can replace the default. |
 | C5 | Combat is decided by the server: reach, attack rate and targets are checked; nothing the client says is trusted. |
 | C6 | Every kill has a killer (and assists), for loot, skills, quests and the ledger. |
 | C7 | PvP happens only where a region allows it. |
@@ -60,7 +62,10 @@ public record Stat(
 ) implements Keyed {}
 ```
 
-The stats the formulas use are constants in `core:api` (`Stats.HEALTH`, `Stats.STRENGTH`, ...):
+The stats the default formulas use are constants in `core:api` (`Stats.HEALTH`, `Stats.STRENGTH`,
+...). They are a **default set**: a game registers the ones it uses, with its own bases, and adds its
+own; a game without mana or critical hits does not register them, and the formulas treat a missing
+stat as its base:
 
 | Stat | Base | Used by |
 |---|---|---|
@@ -126,7 +131,8 @@ the total changes.
   their vanilla health is set to `20 × current ÷ maximum`, rounded up while alive, so the hearts show
   the proportion. The real number is on the action bar.
 * **Regeneration:** every second, `1 % of maximum + health regen stat`, outside combat (no damage
-  taken for 5 seconds), and half of it in combat.
+  taken for 5 seconds), and half of it in combat. The rates are settings of the game; these are the
+  defaults.
 * **Death:** when current health reaches 0, the combat system fires `PyroDeathEvent` (with the killer
   if any), the game decides what is lost, and the player respawns at the game's respawn point with
   full health and mana. Minestom's own death screen is not used.
@@ -140,7 +146,8 @@ the total changes.
 
 ### 4.5 Damage
 
-One function computes every hit (C4):
+One function computes every hit (C4). It is a `DamageFormula` that a game can replace in
+`onInitialize`; the default is:
 
 ```
 melee / projectile:

@@ -5,13 +5,13 @@
 (transfers), [permissions](../permissions/README.md) (changes), [economy](../economy/README.md)
 (auction notifications, shared data), [moderation](../moderation/README.md) (kicks, mutes, staff
 alerts), [islands](../islands/README.md) (where an island is). **Code:** api in `core:api`, package
-`net.pyrocube.core.api.message`; the MongoDB transport in `core:internal`; a reader in `proxy-plugin`
-(not written yet).
+`net.pyrocube.core.api.message`; the MongoDB transport in `core:internal`; a reader in
+`proxy-plugin` (not written yet).
 
 ## 1. Purpose
 
 Servers need to tell each other things: "message for player X", "player Y's rank changed", "send
-player Z to skyblock-3", "the co-op bank changed, read it again", "a moderator is needed". This design
+player Z to alpha-3", "the co-op bank changed, read it again", "a moderator is needed". This design
 defines a small messaging layer: channels with typed payloads, delivery to a server, a game, a player
 or everyone, request and reply, and **presence** (which server a player is on). It uses MongoDB, which
 the network already runs, instead of adding a message broker.
@@ -45,8 +45,8 @@ stream**:
 {
   _id: ObjectId,
   channel: "pyrocube:chat",
-  to: { kind: "game", value: "skyblock" },   // server, game, player-server, all, proxies
-  from: "skyblock-2",
+  to: { kind: "game", value: "alpha" },   // server, game, player-server, all, proxies
+  from: "alpha-2",
   at: ISODate(…),
   payload: { … },                             // encoded by the channel's codec
   expires: ISODate(…)                         // TTL index: removed after 5 minutes
@@ -72,7 +72,7 @@ public record Channel<T>(Key key, Codec<T> codec) implements Keyed {}
 public static final Channel<ChatLine> CHAT = Messages.CHANNELS.register(
         new Channel<>(Key.key("pyrocube", "chat"), ChatLine.CODEC));
 
-Messages.publish(CHAT, Target.game("skyblock"), line);
+Messages.publish(CHAT, Target.game("alpha"), line);
 Messages.subscribe(CHAT, line -> …);          // runs on a virtual thread; hop to the tick thread to touch players
 ```
 
@@ -177,7 +177,7 @@ legendary drop, a world boss spawning, a player reaching the maximum level, an e
 
 | Alternative | Why not |
 |---|---|
-| **Redis pub/sub** | The usual choice, faster, but a new service to run, secure and back up, for a volume MongoDB handles. If messaging grows past what change streams handle, the `Messages` api can move to Redis without changing callers. |
+| **Valkey (or Redis) pub/sub** | The usual choice, and faster. Valkey now runs as storage's cache ([storage §5.12](../storage/README.md#512-cache-in-valkey)), so it would not be a new service; but pub/sub forgets what is sent while a server is disconnected, which change streams resume, and the cache is allowed to be lost. If messaging grows past what change streams handle, the `Messages` api can move to Valkey without changing callers. |
 | **Velocity plugin messaging** | Messages travel over a player's connection: a server with no players cannot receive anything. |
 | **A message queue (RabbitMQ, Kafka)** | Durable delivery the design does not need (N4), and more infrastructure (N6). |
 | **Polling a collection** | Slower and more load than a change stream. |
@@ -186,7 +186,7 @@ legendary drop, a world boss spawning, a player reaching the maximum level, an e
 
 | # | Question | Default until answered |
 |---|---|---|
-| Q1 | At what volume do we move to Redis? | when change stream latency on the 95th percentile passes 200 ms |
+| Q1 | At what volume do we move to Valkey? | when change stream latency on the 95th percentile passes 200 ms |
 
 ## 8. Testing plan
 

@@ -1,7 +1,7 @@
 # Custom blocks and machines
 
-**Status:** Draft, 2026-12-07. **Depends on:** [Registry](../registry/README.md) (`blocks`),
-the [worlds api and PUMP](../../pump/CUSTOM_CONTENT.md) (block handlers and NBT),
+**Status:** Draft, 2026-12-07. **Depends on:** [Registry](../registry/README.md) (`blocks`), the
+[worlds api and PUMP](../../pump/CUSTOM_CONTENT.md) (block handlers and NBT),
 [Custom items](../items/README.md) (placing items, energy contract), [Stats](../stats/README.md)
 (mining speed, fortune), [Regions](../regions/README.md), [Menus](../menus/README.md),
 [Recipes](../recipes/README.md) (machine recipes), [Mobs §4.6](../mobs/README.md#46-loot-tables)
@@ -10,9 +10,10 @@ the [worlds api and PUMP](../../pump/CUSTOM_CONTENT.md) (block handlers and NBT)
 ## 1. Purpose
 
 Minestom has no vanilla block behaviour: breaking takes whatever time the client decides, no drops,
-no crop growth, no fluids flowing, no furnaces. A SkyBlock-style game needs blocks to break at a speed
-set by stats and tools, drop loot, regenerate in mines, and it needs **machines**: blocks that process
-items over time and use **energy**, connected by **cables**. This design defines custom blocks,
+no crop growth, no fluids flowing, no furnaces. Games need blocks to break at a speed set by stats
+and tools, drop loot and regenerate in mines, and many want **machines**: blocks that process items
+over time and use **energy**, connected by **cables**. Which blocks and machines exist is content of
+each game; this design gives the mechanisms. This design defines custom blocks,
 breaking, placing, the vanilla behaviours the games need, machines with offline progress, and energy
 networks.
 
@@ -174,27 +175,26 @@ Every custom block's handler can implement any of these, through `CustomBlock`:
 Hooks run on the instance's tick thread, receive the block's NBT and position, and write state with
 `ctx.setNbt(...)`.
 
-### 4.11 Minions
+### 4.11 Worker machines
 
-**Minions** are small helpers placed on islands that gather a resource on their own: a cobblestone
-minion places and mines cobblestone around it; a wheat minion farms; a spider minion "spawns and
-kills" spiders.
+A **worker** is a machine that does a player's work on its own in a small area: it places and mines a
+block, farms a crop, or fights the mobs it spawns. A game shows it as it likes (a small helper, a
+golem, a drone) and decides which exist; this design gives the mechanism.
 
-* A minion is a machine (§4.6) whose block is invisible (barrier), with a **mannequin entity** for its
-  look (a small player-like entity with a skin head and tools), created when the chunk loads, never
-  saved: it is drawn from the block's NBT.
+* A worker is a machine (§4.6) whose block is invisible (barrier), with a **mannequin entity** or a
+  model for its look, created when the chunk loads, never saved: it is drawn from the block's NBT.
 * Every `interval` seconds (shorter at higher tiers) it does one action on a free spot of its area
-  (a square of 5×5 blocks around it): place a block or harvest it, and puts the drops in its internal
+  (a square around it, 5×5 blocks by default): place a block or harvest it, and puts the drops in its internal
   storage (slots by tier). With full storage it stops.
 * **Offline progress** uses the machine catch-up: `elapsed ÷ interval` actions, computed without
   placing blocks one by one (the area's state at load is drawn as "half done").
 * **Fuel** items speed it up for a time; **upgrades** (a compactor, an auto-seller) are slots
   (§4.13).
-* Minions count for collections when their storage is **collected** by the owner, not when they
+* Workers count for collections when their storage is **collected** by the owner, not when they
   produce, so collections stay something the player does.
-* An island has a number of **minion slots** ([islands §4.9](../islands/README.md#49-upgrades)); placing
-  more is refused.
-* Breaking a minion gives the minion item with its tier and returns its storage.
+* A world can limit how many workers its owner places: islands read the `workers` upgrade
+  ([islands §4.9](../islands/README.md#49-upgrades)); placing more is refused.
+* Breaking a worker gives the worker item with its tier and returns its storage.
 
 ### 4.12 Item transport
 
@@ -264,7 +264,7 @@ one face.
 | **Client-decided breaking** | Fast-break cheats, and no way to use stats (B1). |
 | **Machines ticking only while loaded** | Islands unload when empty, so machines would do nothing most of the time. Catching up on load gives the same result for a fraction of the cost. |
 | **Machine state in a separate database** | It belongs with the block; PUMP already stores it atomically with the chunk. |
-| **Vanilla fluid physics** | Costly to implement fully, and skyblock only needs generators. |
+| **Vanilla fluid physics** | Costly to implement fully, and the games so far need only generators (§4.5). A game that needs flowing fluids adds them as a part of this system. |
 
 ## 7. Open questions
 

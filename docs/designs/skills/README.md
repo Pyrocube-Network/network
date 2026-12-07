@@ -2,17 +2,18 @@
 
 **Status:** Draft, 2026-12-07. **Depends on:** [Registry](../registry/README.md),
 [Storage](../storage/README.md), [Stats](../stats/README.md) (skill stat rewards),
-[Blocks](../blocks/README.md) and [Mobs](../mobs/README.md) (where XP and collected items come from),
-[Servers](../servers/README.md) (leaderboard job). **Used by:** [quests](../quests/README.md)
+[Blocks](../blocks/README.md) and [Mobs](../mobs/README.md) (where XP and collected items come
+from), [Servers](../servers/README.md) (leaderboard job). **Used by:** [quests](../quests/README.md)
 (conditions and rewards), [recipes](../recipes/README.md) (unlocks). **Code:** `core:api`, package
 `net.pyrocube.core.api.skill` (not written yet). Skills and collections of a game are content in its
 module.
 
 ## 1. Purpose
 
-Long-term progression in SkyBlock-style games comes from doing things: mining raises a mining skill,
-whose levels give stats and rewards; gathering a material fills its collection, whose tiers unlock
-recipes. This design defines **skills** (XP, levels, rewards, where XP comes from), **collections**
+In many games, long-term progression comes from doing things: mining raises a mining skill, whose
+levels give stats and rewards; gathering a material fills its collection, whose tiers unlock recipes.
+Which skills and collections exist, and every number in them, are content of each game; a game that
+wants neither registers none. This design defines **skills** (XP, levels, rewards, where XP comes from), **collections**
 (counts, tiers, unlocks), how they are saved and shown, and **leaderboards**.
 
 ## 2. Requirements
@@ -27,8 +28,8 @@ recipes. This design defines **skills** (XP, levels, rewards, where XP comes fro
 
 ## 3. Non-goals
 
-* **Classes** of the mmorpg (a different progression model): a later design, which can reuse skills'
-  XP curves.
+* **Classes** (a different progression model, wanted by Project Beta): a later design, which can
+  reuse skills' XP curves.
 * **Pets** that boost skills: later.
 
 ## 4. Design
@@ -45,7 +46,7 @@ recipes. This design defines **skills** (XP, levels, rewards, where XP comes fro
   "xp_curve": { "after": 10, "multiply": 1.25 },
   "rewards": [
     { "every": 1, "stats": { "pyrocube:mining_fortune": 4 } },
-    { "level": 5, "coins": 5000 },
+    { "level": 5, "money": 5000 },
     { "level": 10, "unlock": "pyrocube:recipe/compact_cobblestone" }
   ]
 }
@@ -53,8 +54,9 @@ recipes. This design defines **skills** (XP, levels, rewards, where XP comes fro
 
 * `xp` lists the XP needed for each level; after it, `xp_curve` multiplies the last value per level.
 * **Rewards** per level or every N levels: stats (applied as the `skills` stat source,
-  [stats §4.2](../stats/README.md#42-sources)), coins (to the purse), unlocks (§4.4), items (through
-  the mailbox if the inventory is full).
+  [stats §4.2](../stats/README.md#42-sources)), money and items (a bundle,
+  [economy §4.21](../economy/README.md#421-costs-and-payments), through the mailbox if it does not fit), unlocks
+  (§4.4).
 * Stat rewards are **recomputed from the level**, not stored: `level 23 × 4 mining fortune`, so
   changing the content changes every player's bonus at their next join (K4). One-time rewards (coins,
   items) are given when the level is reached and remembered in the section (§4.6), so they are given
@@ -98,9 +100,9 @@ unlocks; recipes, regions and NPCs check them. One mechanism for every "you can 
   "items": ["minecraft:cobblestone"],
   "category": "mining",
   "tiers": [
-    { "amount": 50,   "unlock": "pyrocube:recipe/cobblestone_minion" },
+    { "amount": 50,   "unlock": "pyrocube:recipe/cobblestone_generator" },
     { "amount": 1000, "unlock": "pyrocube:recipe/compact_cobblestone" },
-    { "amount": 25000, "coins": 10000 }
+    { "amount": 25000, "money": 10000 }
   ]
 }
 ```
@@ -132,7 +134,7 @@ Member section `pyrocube:unlocks` (API category `skills`): a sorted list of keys
 
 * A job ([servers §4.6](../servers/README.md#46-background-jobs)) recomputes, every 10 minutes, the
   top 100 members of each game for each skill and for total skill XP, with an aggregation on `members`,
-  and writes them to `leaderboards`: `{ _id: "skyblock/pyrocube:mining", entries: [{ player,
+  and writes them to `leaderboards`: `{ _id: "alpha/pyrocube:mining", entries: [{ player,
   profile, value }], at }`.
 * Menus and the web API read `leaderboards` (K5); nobody queries `members` for a ranking on demand.
 * Players who hide the `skills` category from the API are left out of public leaderboards, and shown
@@ -245,8 +247,8 @@ All-time leaderboards favour old players. Besides them ([§4.7](#47-leaderboards
 
 | # | Question | Default until answered |
 |---|---|---|
-| Q1 | Do co-op collections unlock tiers from the profile total? | no, per member, with the total shown |
-| Q2 | The skill list of skyblock | combat, mining, farming, foraging, fishing |
+| Q1 | In profiles with several members, do collections unlock tiers from the profile total? | no, per member, with the total shown |
+| Q2 | Which skills and collections each game has | decided in each game's design |
 
 ## 8. Testing plan
 

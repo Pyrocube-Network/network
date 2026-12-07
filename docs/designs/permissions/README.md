@@ -1,12 +1,12 @@
 # Permissions and ranks
 
 **Status:** Draft, 2026-12-07. **Depends on:** [Storage](../storage/README.md),
-[Messaging](../messaging/README.md) (changes reach online players). **Used by:** commands everywhere,
-[items](../items/README.md) (creative trust), [regions](../regions/README.md) (bypass),
-[HUD](../hud/README.md) and [social](../social/README.md) (rank prefixes), [web API](../web-api/README.md)
-(key limits), [moderation](../moderation/README.md), the proxy plugin. **Code:** api in `core:api`,
-package `net.pyrocube.core.api.permission`; storage of grants in `core:internal`; a provider in
-`proxy-plugin` (not written yet).
+[Messaging](../messaging/README.md) (changes reach online players). **Used by:** commands
+everywhere, [items](../items/README.md) (creative trust), [regions](../regions/README.md) (bypass),
+[HUD](../hud/README.md) and [social](../social/README.md) (rank prefixes),
+[web API](../web-api/README.md) (key limits), [moderation](../moderation/README.md), the proxy
+plugin. **Code:** api in `core:api`, package `net.pyrocube.core.api.permission`; storage of grants
+in `core:internal`; a provider in `proxy-plugin` (not written yet).
 
 ## 1. Purpose
 
@@ -62,7 +62,7 @@ Ranks are content, shared by the whole network, in `core:api`'s `content/ranks.j
 * A rank has a name, a **weight** (higher shows first in the tab list and wins as the displayed
   rank), a prefix and colour for chat, tab list and name tags, `staff` (sees staff chat, can be
   vanished), inherited ranks and its nodes.
-* A node can be limited to a game: `skyblock:pyrocube.command.island.admin` applies only on skyblock
+* A node can be limited to a game: `alpha:pyrocube.command.island.admin` applies only on alpha
   servers.
 * Every player has `pyrocube:member`, without a grant.
 

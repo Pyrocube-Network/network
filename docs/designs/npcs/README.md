@@ -118,7 +118,7 @@ Dialogue lines, NPC names and holograms can include values of the player:
 | Placeholder | Value |
 |---|---|
 | `{player}` | the player's name |
-| `{coins}`, `{bank}` | purse and bank |
+| `{money}`, `{money:pyrocube:gems}`, `{bank:pyrocube:coins}` | the game's main currency held, any currency held, a bank balance ([economy §4.21](../economy/README.md#421-costs-and-payments)) |
 | `{skill:pyrocube:mining}` | a skill level |
 | `{quest:pyrocube:spider_trouble:kill_spiders}` | an objective's progress ("7/10") |
 | `{reputation:pyrocube:villagers}` | a reputation tier name (§4.8) |
@@ -174,7 +174,7 @@ NPCs can walk a path instead of standing still:
 Floating text in the world (a leaderboard, an info board, a sign above a portal):
 
 * Holograms are content like NPCs (`content/holograms/<world>.json`): a position and lines of text,
-  with placeholders (§4.5) and leaderboard lines (`{leaderboard:skyblock/pyrocube:mining:1-10}`).
+  with placeholders (§4.5) and leaderboard lines (`{leaderboard:alpha/pyrocube:mining:1-10}`).
 * Each line is a `TextDisplay`; per-player lines (placeholders) are sent per player, shared lines
   once.
 * Refreshed every 10 seconds when players are within 32 blocks, never otherwise.

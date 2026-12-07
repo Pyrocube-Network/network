@@ -1,10 +1,10 @@
 # Resource pack pipeline
 
 **Status:** Draft, 2026-12-07. **Depends on:** [Registry](../registry/README.md) (models the content
-needs), [Web API](../web-api/README.md) (hosting). **Used by:** [items](../items/README.md) (models),
-[HUD](../hud/README.md) (icons), [mechanics](../mechanics/README.md) (sounds), [blocks](../blocks/README.md).
-**Code:** a Gradle task in `buildSrc`, sources in a `resource-pack/` folder, sending in `core:api`
-(not written yet).
+needs), [Web API](../web-api/README.md) (hosting). **Used by:** [items](../items/README.md)
+(models), [HUD](../hud/README.md) (icons), [mechanics](../mechanics/README.md) (sounds),
+[blocks](../blocks/README.md). **Code:** a Gradle task in `buildSrc`, sources in a `resource-pack/`
+folder, sending in `core:api` (not written yet).
 
 ## 1. Purpose
 

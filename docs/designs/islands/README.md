@@ -1,17 +1,20 @@
 # Islands
 
-**Status:** Draft, 2026-12-07. **Depends on:** the worlds api and PUMP, [Storage](../storage/README.md)
-(MongoDB, GridFS, leases), [Servers](../servers/README.md) (routing), [Regions](../regions/README.md)
-(building rules), [Messaging](../messaging/README.md), [Blocks](../blocks/README.md) (machines and
-generators on islands). **Code:** `skyblock` module, package `net.pyrocube.skyblock.island`, with
-the shared parts (archives in GridFS) in `core:internal` (not written yet).
+**Status:** Draft, 2026-12-07. **Depends on:** the worlds api and PUMP,
+[Storage](../storage/README.md) (MongoDB, GridFS, leases), [Servers](../servers/README.md)
+(routing), [Regions](../regions/README.md) (building rules), [Messaging](../messaging/README.md),
+[Blocks](../blocks/README.md) (machines and generators on islands). **Code:** api in `core:api`,
+package `net.pyrocube.core.api.island`; hosting and the archives in GridFS in `core:internal`;
+templates and upgrades in each game's content (not written yet).
 
 ## 1. Purpose
 
-In skyblock, each profile has its own **island**: a private world created from a template, built by
-the profile's members, visited by friends. Islands must work with several skyblock instances: a
-player can land on any of them, and their island must load there, with exactly one instance hosting
-it at a time. This design defines how islands are created, stored, loaded, saved, routed to, unloaded
+A game can give each profile a world of its own, an **island**: a private world created from a
+template, built by the profile's members, visited by friends. The name comes from Project Alpha,
+the first game that uses them, but nothing in the system is a skyblock: the template decides what the
+world is (an island in the void, a house, a plot, a ship), and the game decides its size, upgrades
+and rules. Islands must work with several instances of the game: a player can land on any of them,
+and their island must load there, with exactly one instance hosting it at a time. This design defines how islands are created, stored, loaded, saved, routed to, unloaded
 and protected.
 
 ## 2. Requirements
@@ -24,11 +27,12 @@ and protected.
 | L4 | Islands nobody is on are unloaded, so an instance can serve many profiles. |
 | L5 | A crash loses at most a few minutes of an island, and never leaves it half saved. |
 | L6 | Members build; visitors follow the island's settings. |
-| L7 | Islands have a size limit, raised by upgrades. |
+| L7 | Islands have a size limit, raised by upgrades the game defines. |
+| L8 | Any game with profiles can use islands; no part of this system names a game. |
 
 ## 3. Non-goals
 
-* **The hub** of skyblock: a normal world, read-only content, opened by every instance.
+* **A game's shared worlds** (a hub): normal worlds, read-only content, opened by every instance.
 * **Island levels and rankings**: later, as a job over island statistics.
 * **Vanilla physics** (fluids, redstone): what islands need is in [blocks §4.5](../blocks/README.md#45-vanilla-behaviours-the-games-need).
 
@@ -49,7 +53,7 @@ The `islands` collection holds the rest:
   template: "pyrocube:default",
   created: ISODate(…),
   border: 80,                                // radius in blocks, raised by upgrades (L7)
-  lease: { server: "skyblock-2", until: ISODate(…) } | null,
+  lease: { server: "alpha-2", until: ISODate(…) } | null,
   version: 312,
   files: { "level.pdat": ObjectId("…"), "region/r.0.0.pump": ObjectId("…"), … },   // GridFS ids
   savedAt: ISODate(…),
@@ -95,8 +99,9 @@ a player goes to their island (or visits one)
 ### 4.4 Creating
 
 On the first visit of a profile, the island is created from its template: a PUMP world stored in the
-skyblock module's resources (`content/islands/<template>/`), copied, then saved and uploaded like any
-island. The template also gives the spawn point.
+game's resources (`content/islands/<template>/`), copied, then saved and uploaded like any island. The
+template also gives the spawn point. A game with several templates lets the player choose one when the
+profile is created.
 
 ### 4.5 Unloading
 
@@ -129,8 +134,8 @@ Not every co-op member or trusted friend should be able to do everything on an i
 | Role | Who | Default permissions |
 |---|---|---|
 | owner | the profile's creator | everything, including deleting the profile |
-| member | co-op members | build, break, machines, minions, chests, kick visitors |
-| trusted | players added by name (`settings.trusted`) | build and break; no machines, minions or chests |
+| member | the profile's members | build, break, machines, workers, chests, kick visitors |
+| trusted | players added by name (`settings.trusted`) | build and break; no machines, workers or chests |
 | visitor | everyone else allowed in | look around, use public blocks (doors, warps) |
 
 * The owner can change each permission per role and per player in an island settings menu; stored in
@@ -141,24 +146,27 @@ Not every co-op member or trusted friend should be able to do everything on an i
 
 ### 4.9 Upgrades
 
-Islands grow through **upgrades**, bought in an upgrades menu with coins and items:
+Islands grow through **upgrades**, bought in an upgrades menu. Upgrades are content of each game: a
+key, its steps, and the cost of each step (a bundle of money and items,
+[economy §4.21](../economy/README.md#421-costs-and-payments)). An example set:
 
-| Upgrade | Steps |
-|---|---|
-| size (border) | 80 → 240 blocks of radius, by 20 |
-| minion slots | 5 → 25 ([blocks §4.11](../blocks/README.md#411-minions)) |
-| co-op slots | 2 → 5 members |
-| visitor limit | 5 → 25 at once |
-| warps | 1 → 5 (§4.14) |
+| Upgrade | Read by | Steps |
+|---|---|---|
+| `size` (border) | this system | 80 → 240 blocks of radius, by 20 |
+| `members` | this system (members of the profile) | 2 → 5 |
+| `visitors` | this system (at once) | 5 → 25 |
+| `warps` | this system (§4.14) | 1 → 5 |
+| `workers` | [blocks §4.11](../blocks/README.md#411-worker-machines) | 5 → 25 |
 
-* Upgrades are in the island document (`upgrades: { size: 3, minions: 2 }`), changed with atomic
+* This system reads `size`, `members`, `visitors` and `warps`; any other upgrade is a limit that the
+  system it belongs to reads by its key. A game without upgrades has fixed values.
+* Upgrades are in the island document (`upgrades: { size: 3, workers: 2 }`), changed with atomic
   updates by the hosting instance, which applies them at once (the world border grows while players
   watch).
-* Costs are content, per step.
 
 ### 4.10 Island value
 
-* Each placed custom block and minion has a **value** in content. The island keeps a running total
+* Each placed custom block (machines and workers included) has a **value** in content. The island keeps a running total
   and counts per block id (`value: { total, blocks: { id: count } }`), updated on every place and
   break by the hosting instance, and saved with the island document.
 * A full recount runs when the island loads if the stored counts are older than the region files
@@ -209,9 +217,10 @@ Islands can be **public**, with a title and description (filtered like chat):
 
 | What | Module | Package |
 |---|---|---|
-| Islands: hosting, creating, unloading, visitors, settings, commands | `skyblock` | `net.pyrocube.skyblock.island` |
+| Islands api: `Islands`, `Island`, roles, settings | `core:api` | `net.pyrocube.core.api.island` |
+| Hosting, creating, unloading, visitors, commands | `core:internal` | `net.pyrocube.core.internal.island` |
 | GridFS upload and download of a world directory | `core:internal` | `net.pyrocube.core.internal.world` |
-| Templates | `skyblock` resources | `content/islands/` |
+| Templates and upgrades of a game | the game's resources | `content/islands/`, `content/island_upgrades.json` |
 
 ## 6. Alternatives considered
 
@@ -221,13 +230,14 @@ Islands can be **public**, with a title and description (filtered like chat):
 | **A shared network filesystem for PUMP files** | File locking and partial writes across machines are risky, and it is more infrastructure. |
 | **Object storage (S3, MinIO)** | A good fit at large scale; GridFS needs nothing new for now. The upload and download code is the only part to change. |
 | **One big world with all islands far apart** | One instance would host everyone's island; no horizontal scaling. |
+| **Islands in the module of the first game that uses them** | Every other game that wants owned worlds (houses, plots) would copy the hardest code of the network: leases, uploads, routing. |
 | **Uploading the whole island as one archive** | Simpler, but uploads everything each time; per-file uploads send only what changed. |
 
 ## 7. Open questions
 
 | # | Question | Default until answered |
 |---|---|---|
-| Q1 | Island size and upgrade steps | 80 blocks of radius, upgrades by 20 up to 240 |
+| Q1 | Island size and upgrade steps, per game | 80 blocks of radius, upgrades by 20 up to 240 |
 | Q2 | Can several islands per profile exist (other dimensions)? | no |
 
 ## 8. Testing plan

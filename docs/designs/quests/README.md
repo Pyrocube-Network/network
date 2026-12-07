@@ -2,8 +2,9 @@
 
 **Status:** Draft, 2026-12-07. **Depends on:** [Registry](../registry/README.md),
 [Storage](../storage/README.md) (progress), [Custom items](../items/README.md) (rewards, item
-objectives), [Mechanics](../mechanics/README.md) (ability objectives). [NPCs](../npcs/README.md) (talk and deliver
-objectives), [menus](../menus/README.md) (the quest log), [skills](../skills/README.md) (conditions and rewards). **Code:** `core:api`, package
+objectives), [Mechanics](../mechanics/README.md) (ability objectives). [NPCs](../npcs/README.md)
+(talk and deliver objectives), [menus](../menus/README.md) (the quest log),
+[skills](../skills/README.md) (conditions and rewards). **Code:** `core:api`, package
 `net.pyrocube.core.api.quest` (not written yet). Quest content goes in each game's module, as data
 files.
 
@@ -91,7 +92,7 @@ progress is saved, how rewards are never lost, how they are shown, and how the w
   ],
   "rewards": [
     { "type": "pyrocube:item", "item": "pyrocube:flame_sword" },
-    { "type": "pyrocube:coins", "amount": 500 },
+    { "type": "pyrocube:money", "amount": 500 },
     { "type": "pyrocube:skill_xp", "skill": "pyrocube:combat", "amount": 250 }
   ],
   "repeat": "never",
@@ -191,7 +192,8 @@ public interface RewardType<P> extends Keyed {
 }
 ```
 
-`pyrocube:item {item, count}`, `pyrocube:coins {amount}` (economy), `pyrocube:skill_xp {skill,
+`pyrocube:item {item, count}`, `pyrocube:money {amount, currency}` (economy; without `currency`, the
+game's main currency), `pyrocube:skill_xp {skill,
 amount}` (skills), `pyrocube:start_quest {quest}`, `pyrocube:unlock {key}` (recipes, areas).
 
 ### 6.4 How a quest starts
@@ -388,7 +390,7 @@ parameters chosen at random from ranges:
 { "id": "pyrocube:bounty/hunt", "pool": "pyrocube:hub_board", "repeat": "daily",
   "random": { "mob": ["pyrocube:cave_spider", "pyrocube:graveyard_zombie"], "count": [10, 25] },
   "objectives": [ { "type": "pyrocube:kill", "entity": "${mob}", "count": "${count}" } ],
-  "rewards": [ { "type": "pyrocube:coins", "amount": "${count * 40}" } ] }
+  "rewards": [ { "type": "pyrocube:money", "amount": "${count * 40}" } ] }
 ```
 
 * The board shows N quests drawn from its pool, chosen with a random generator **seeded by the player
@@ -443,7 +445,7 @@ objectives, rewards, progress), and differ in how they start and are shown:
   they progress, and removed when they leave.
 * **A toast** (Minestom's `Notification`) announces a completed advancement, as in vanilla.
 * **Network-wide advancements** have `scope: account`: they are saved with the account, so they are
-  the same in the lobby, skyblock and the mmorpg ("Play every game of the network").
+  the same in the lobby, alpha and beta ("Play every game of the network").
 * **Hidden** advancements are not in the tab until completed.
 
 ## 10. Presentation

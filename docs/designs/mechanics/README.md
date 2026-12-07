@@ -2,13 +2,13 @@
 
 **Status:** Draft, 2026-12-07. **Depends on:** [Registry](../registry/README.md),
 [Custom items](../items/README.md) (the main source of abilities), [Storage](../storage/README.md)
-(long cooldowns), [stats and combat](../stats/README.md) (mana, damage, the stats a mechanic scales with).
-**Code:** `core:api`, package `net.pyrocube.core.api.mechanic` (not written yet). Mechanics specific
-to one game go in that game's module.
+(long cooldowns), [stats and combat](../stats/README.md) (mana, damage, the stats a mechanic scales
+with). **Code:** `core:api`, package `net.pyrocube.core.api.mechanic` (not written yet). Mechanics
+specific to one game go in that game's module.
 
 ## 1. Purpose
 
-Items have abilities in the style of SkyBlock-style games: right click a sword to teleport ahead,
+Items have abilities: right click a sword to teleport ahead,
 left click a wand to shoot, hit a mob to set it on fire, wear a full set to regenerate. Many items do
 the same thing with different numbers (teleport 8 blocks, teleport 12 blocks), and later armour sets,
 mobs, blocks and quest rewards will want the same behaviours.
@@ -362,7 +362,7 @@ The general ones, in `core:api`, so every game can use them:
 | `pyrocube:stat_boost` | `stat`, `amount`, `duration` | Raises a stat for a while (through the stats system). |
 | `pyrocube:charge_items` | `amount` | Moves energy from the source item to the other energy items of the inventory. |
 
-Games add their own (`pyrocube:island_teleport` in skyblock) in their modules.
+Games add their own (`pyrocube:island_teleport` in alpha) in their modules.
 
 **Safety rules for mechanics:** a movement never passes through solid blocks or out of the world
 border; damage and effects go only to entities in the same instance, and to players only where PvP is

@@ -104,6 +104,8 @@ entities, backup, upgrading Minecraft) is in [docs/api/WORLDS.md](docs/api/WORLD
 
 ## Documentation
 
+* [Architecture](docs/ARCHITECTURE.md): the modules, what each owns, the `ServiceLoader` seams, the lifecycle of a
+  server and the path of a world call.
 * [Build system](docs/BUILD.md): modules, convention plugins, tasks, versions and how to update them.
 * [Worlds api for servers](docs/api/WORLDS.md): `openWorld`, `WorldConfig`, `NbtStore`, `EntityCodec`, backup, verify,
   upgrade, conversion.

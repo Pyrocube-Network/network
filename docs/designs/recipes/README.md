@@ -1,9 +1,10 @@
 # Recipes and crafting
 
 **Status:** Draft, 2026-12-07. **Depends on:** [Registry](../registry/README.md),
-[Custom items](../items/README.md), [Menus](../menus/README.md), [Skills §4.4](../skills/README.md#44-unlocks)
-(unlocks). **Used by:** [blocks](../blocks/README.md) (machine recipes), [quests](../quests/README.md)
-(crafting objectives). **Code:** `core:api`, package `net.pyrocube.core.api.recipe` (not written yet).
+[Custom items](../items/README.md), [Menus](../menus/README.md),
+[Skills §4.4](../skills/README.md#44-unlocks) (unlocks). **Used by:** [blocks](../blocks/README.md)
+(machine recipes), [quests](../quests/README.md) (crafting objectives). **Code:** `core:api`,
+package `net.pyrocube.core.api.recipe` (not written yet).
 
 ## 1. Purpose
 
@@ -115,12 +116,12 @@ later.
 
 ```json
 { "id": "pyrocube:recipe/refined_mithril", "type": "forge",
-  "inputs": [ { "item": "pyrocube:mithril", "count": 160 } ], "coins": 5000,
+  "inputs": [ { "item": "pyrocube:mithril", "count": 160 } ], "money": 5000,
   "result": { "item": "pyrocube:refined_mithril" }, "duration": "6h" }
 ```
 
 * The forge menu has slots (2 at first, up to 5 with progression). Starting a recipe takes the inputs
-  and coins in one tick, and stores `{ recipe, started, ends }` in the member section
+  and the money (a bundle, [economy §4.21](../economy/README.md#421-costs-and-payments)) in one tick, and stores `{ recipe, started, ends }` in the member section
   `pyrocube:forge`.
 * The time is **wall-clock**: it runs while the player is offline. When it ends, the result is
   claimed from the forge menu (the player is told at join).
@@ -155,7 +156,7 @@ An **anvil** menu combines an item with another to apply modifiers through `Modi
   below the maximum level (the highest levels come only from rare drops);
 * item + upgrade material → the next upgrade level.
 
-The cost is coins (or vanilla experience levels, per game) by the result's level. The result is shown
+The cost is money in the game's main currency (or vanilla experience levels, per game) by the result's level. The result is shown
 before confirming, with its cost, and the combine is refused when `apply` refuses.
 
 ### 4.11 Brewing

@@ -7,7 +7,7 @@ settings, shops, trades, auctions, upgrade stations, machines, crafting, the pun
 
 ## 1. Purpose
 
-SkyBlock-style games are driven by menus: chest inventories whose items are buttons. Every system
+Games on Minestom are driven by menus: chest inventories whose items are buttons. Every system
 needs them, and they are easy to get wrong: a missed click type lets a player take a button out of
 the menu, an item placed in a menu is lost when it closes, a menu that is not refreshed shows a stale
 balance. This design gives one framework for menus, and uses the vanilla **dialog** screens for what
@@ -140,8 +140,8 @@ Information menus (an NPC's "about", a warp list, a help page) do not need Java.
 
 ### 4.9 The menu item
 
-* Every player has a **menu item** (a nether star, "SkyBlock Menu" style) in the last hotbar slot.
-  Right click opens the profile menu; it is also `/menu`.
+* Every player has a **menu item** in the last hotbar slot (a nether star unless the game chooses
+  another item). Right click opens the game's main menu; it is also `/menu`.
 * It cannot be moved, dropped, put in containers or traded: clicks and drops of a stack tagged
   `pyrocube:menu_item` in that slot are cancelled, and the slot is restored at join and after death.
 * Games choose what the menu item opens; the lobby opens the game selector.

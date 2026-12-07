@@ -1,8 +1,8 @@
 # Registry
 
-**Status:** Draft, 2026-12-07. **Depends on:** nothing; publishing uses [storage](../storage/README.md).
-**Code:** `core:api`, package `net.pyrocube.core.api.registry` (not written yet).
-**Used by:** every system that adds content: [items](../items/README.md),
+**Status:** Draft, 2026-12-07. **Depends on:** nothing; publishing uses
+[storage](../storage/README.md). **Code:** `core:api`, package `net.pyrocube.core.api.registry` (not
+written yet). **Used by:** every system that adds content: [items](../items/README.md),
 [mechanics](../mechanics/README.md), [quests](../quests/README.md), [storage](../storage/README.md)
 (data sections), and later blocks, entities, stats.
 
@@ -16,8 +16,7 @@ player data. Every kind of content has the same problems:
   definition behind it;
 * definitions refer to each other (an item's ability names a mechanic, a quest's reward names an
   item), and a wrong reference must be found when the server starts, not when a player hits it;
-* the web API must be able to list the definitions (as the Hypixel API lists its items), without
-  running game code.
+* the web API must be able to list the definitions of every game, without running game code.
 
 The registry solves them once: one generic registry type, one root that knows every registry,
 freezes them when the server starts, validates the references between them and publishes the public
@@ -139,6 +138,8 @@ public final class PyroRegistries {
 | `skills`, `collections` | `Skill`, `Collection` | [skills](../skills/README.md) | | yes |
 | `recipes` | `Recipe` | [recipes](../recipes/README.md) | indexed by ingredient ids | yes |
 | `currencies` | `Currency` | [economy](../economy/README.md) | | yes |
+| `rarities` | `Rarity` | [items §7](../items/README.md#7-rarity-and-categories) | | yes |
+| `profile_modes` | `ProfileMode` | [storage §4.8](../storage/README.md#48-profile-modes) | | yes |
 | `regions` | `Region` | [regions](../regions/README.md) | added to the chunk index of its world | no |
 | `npcs`, `dialogues` | `Npc`, `Dialogue` | [NPCs](../npcs/README.md) | | no |
 | `channels` | `Channel<T>` | [messaging](../messaging/README.md) | | no |
@@ -175,9 +176,9 @@ An id is an Adventure key, `namespace:path`.
 |---|---|---|
 | Namespace `pyrocube` for all network content | `pyrocube:flame_sword` | `minecraft:` belongs to vanilla. Our ids never collide with vanilla ones. |
 | Path in lowercase `snake_case`, using only what `Key` accepts: `a-z 0-9 _ - . /` | `pyrocube:enchanted_diamond` | `Key` rejects anything else |
-| **Unique across the whole network within a registry**, even though each server has its own registries | the mmorpg and skyblock never both define the item `pyrocube:token` | profiles move between instances of a game, resources are published together, and the web API serves one list per registry |
+| **Unique across the whole network within a registry**, even though each server has its own registries | beta and alpha never both define the item `pyrocube:token` | profiles move between instances of a game, resources are published together, and the web API serves one list per registry |
 | **The same id may be used in different registries for related content** | the block `pyrocube:smelter` and the item `pyrocube:smelter` that places it | lookups always go through one registry, so they cannot be confused, and related content is easy to find |
-| No server name in the id | `pyrocube:flame_sword`, not `pyrocube:mmorpg/flame_sword` | ids are forever, and where content is used can change |
+| No server name in the id | `pyrocube:flame_sword`, not `pyrocube:beta/flame_sword` | ids are forever, and where content is used can change |
 | **Never renamed** once saved data holds it | | renaming orphans every stack, document and chunk that holds the old id. Display names can change freely; ids cannot. |
 | **Never reused** for different content | | old saves would silently turn into the new content |
 
@@ -241,7 +242,7 @@ registry to the MongoDB collection `resources`:
   registry: "items",
   id: "pyrocube:flame_sword",
   data: { name: "Flame Sword", rarity: "legendary", category: "sword", stats: {...}, abilities: [...] },
-  server: "mmorpg",                         // which server published it last
+  server: "beta",                         // which server published it last
   publishedAt: ISODate("2026-12-07T10:00:00Z"),
   retired: false
 }
@@ -278,8 +279,8 @@ a flame sword *is* does not depend on the world it is in.
 core:api   net.pyrocube.core.api.registry       PyroRegistry, PyroRegistries, Validated, Problems
 core:api   net.pyrocube.core.api.item           Items.REGISTRY, Modifiers.REGISTRY (a system)
 core:internal                                   publishing to MongoDB (needs the driver)
-mmorpg     net.pyrocube.mmorpg.item.FlameSword  content, registered by MMOServer
-mmorpg     src/main/resources/content/items/    content as data files, loaded by the items system
+beta     net.pyrocube.beta.item.FlameSword  content, registered by BetaServer
+beta     src/main/resources/content/items/    content as data files, loaded by the items system
 ```
 
 Tests: a static registry is shared by every test of the JVM. Tests use ids unique to the test, and
@@ -336,7 +337,7 @@ items are merged. An **alias** maps a retired id to its replacement:
 
 ### 4.12 Feature flags
 
-Some content exists only at some times: a winter event, a beta area. Registering it conditionally
+Some content exists only at some times: a winter event, an area in testing. Registering it conditionally
 would break [principle 3](../README.md#principles-every-design-follows) for copies that already
 exist. Instead, entries are always registered and can be **disabled**:
 
@@ -423,7 +424,7 @@ dialogues, regions.
 Registering in a server:
 
 ```java
-public final class MMOServer extends PyroServer {
+public final class BetaServer extends PyroServer {
     @Override
     protected void onInitialize() {
         Items.loadContent("content/items");     // every JSON file of the folder, from the jar

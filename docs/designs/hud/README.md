@@ -3,14 +3,14 @@
 **Status:** Draft, 2026-12-07. **Depends on:** [Resource pack](../resource-pack/README.md) (the HUD
 font). **Used by:** [stats](../stats/README.md), [mechanics](../mechanics/README.md) (feedback),
 [quests](../quests/README.md) (tracker), [regions](../regions/README.md) (location),
-[economy](../economy/README.md) (purse), [permissions](../permissions/README.md) (rank prefixes),
+[economy](../economy/README.md) (money), [permissions](../permissions/README.md) (rank prefixes),
 [moderation](../moderation/README.md) (vanish). **Code:** `core:api`, package
 `net.pyrocube.core.api.hud` (not written yet).
 
 ## 1. Purpose
 
 Several systems want the same few places on the player's screen: the action bar (health and mana, but
-also "Not enough mana"), the sidebar (location, purse, quest tracker, events), the tab list (ranks,
+also "Not enough mana"), the sidebar (location, money, quest tracker, events), the tab list (ranks,
 header and footer), boss bars, titles. If each writes them directly, they overwrite each other. The
 HUD system **owns** these places, and systems **contribute** to them.
 
@@ -64,12 +64,12 @@ The action bar has three parts: **left**, **center** and **right**.
 One Minestom `Sidebar` per player, made of **sections** given by contributors, in priority order:
 
 ```
- SKYBLOCK              title: the game
- 12/07/26  skyblock-2  date and instance                        (hud)
+ GAME TITLE            title: the game
+ 12/07/26  alpha-2  date and instance                        (hud)
                        
  ⏣ Spider Caves        location                                 (regions)
                        
- Purse: 1,250,000      currencies                               (economy)
+ Purse: 1,250,000      the game's main currency                 (economy)
                        
  Spider Trouble        tracked quest and its objectives          (quests)
   Cave Spiders 7/10

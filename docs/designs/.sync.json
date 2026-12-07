@@ -1,0 +1,39 @@
+{
+  "version": 2,
+  "synced": "2026-12-07T13:42",
+  "direction": "vault -> docs",
+  "vault": {
+    "ARCHITECTURE.md": "3418b220b571",
+    "BUILD.md": "65b228ed91b6",
+    "format-comparisons.md": "1115cb03051f"
+  },
+  "docs": {
+    "README.md": "06d5a625e03f",
+    "architecture/README.md": "3418b220b571",
+    "blocks/README.md": "b9f2335cb6e0",
+    "build/README.md": "65b228ed91b6",
+    "economy/README.md": "48829d75a970",
+    "format-comparisons/README.md": "1115cb03051f",
+    "hud/README.md": "23a48ef0c8f2",
+    "islands/README.md": "6b6e1456b999",
+    "items/README.md": "7afd4f42dc6d",
+    "mechanics/README.md": "943c3bb40365",
+    "menus/README.md": "821f8796e031",
+    "messaging/README.md": "e5def10e5629",
+    "mobs/README.md": "0a10be12f1f7",
+    "moderation/README.md": "3299f2c5fc9f",
+    "npcs/README.md": "ae55349dfb73",
+    "permissions/README.md": "60dea012fbfd",
+    "quests/README.md": "850b28ca61c2",
+    "recipes/README.md": "6bfd7da86de7",
+    "regions/README.md": "fe2975dc42c9",
+    "registry/README.md": "f32eb61033e5",
+    "resource-pack/README.md": "f8920ae1a9d1",
+    "servers/README.md": "17c722d640d4",
+    "skills/README.md": "8c1e9f533d2e",
+    "social/README.md": "04751acf4a85",
+    "stats/README.md": "fa80438dae84",
+    "storage/README.md": "2155be248479",
+    "web-api/README.md": "a7946cebca04"
+  }
+}

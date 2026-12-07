@@ -4,12 +4,12 @@
 [Messaging](../messaging/README.md). **Used by:** the proxy plugin, [islands](../islands/README.md)
 (routing to the instance that hosts an island), [social](../social/README.md) (party warps), every
 design that needs a job to run on exactly one server. **Code:** api in `core:api`, package
-`net.pyrocube.core.api.server`; registration in `core:internal`; routing in `proxy-plugin` (not written
-yet).
+`net.pyrocube.core.api.server`; registration in `core:internal`; routing in `proxy-plugin` (not
+written yet).
 
 ## 1. Purpose
 
-A game runs on several instances (`skyblock-1`, `skyblock-2`, ...) that start and stop with deploys
+A game runs on several instances (`alpha-1`, `alpha-2`, ...) that start and stop with deploys
 and load. The proxy must know which instances exist and which can take players; game servers must be
 able to send a player to a game, to a particular instance, or to wherever their island is; deploys
 must move players off an instance without kicking them. Some work must run on exactly one server of
@@ -41,8 +41,8 @@ Every server writes itself into the `servers` collection when it starts and ever
 
 ```
 {
-  _id: "skyblock-2",                       // SERVER_ID
-  game: "skyblock",                        // "lobby" for lobbies
+  _id: "alpha-2",                       // SERVER_ID
+  game: "alpha",                        // "lobby" for lobbies
   address: "10.0.3.12:25566",              // reachable by the proxies
   state: "ready",                          // starting, ready, draining, stopping
   players: 87, max: 150,
@@ -75,8 +75,8 @@ net):
 Game servers ask the proxy to move players, through messaging:
 
 ```java
-Servers.send(player, Destination.game("skyblock"));          // a ready instance of the game
-Servers.send(player, Destination.server("skyblock-3"));      // that instance
+Servers.send(player, Destination.game("alpha"));          // a ready instance of the game
+Servers.send(player, Destination.server("alpha-3"));      // that instance
 Servers.send(player, Destination.withPlayer(friendUuid));    // where a friend is
 Servers.send(player, Destination.island(profileId));         // where the island is, or one that can load it
 ```
@@ -125,7 +125,7 @@ Jobs.every(Duration.ofMinutes(10), "pyrocube:leaderboards", Leaderboards::comput
 
 ### 4.7 Maintenance mode
 
-* A feature flag per game or for the whole network: `maintenance:skyblock`, `maintenance:network`
+* A feature flag per game or for the whole network: `maintenance:alpha`, `maintenance:network`
   ([registry §4.12](../registry/README.md#412-feature-flags)), with an optional end time and message.
 * During maintenance, the proxy refuses to send players without `pyrocube.maintenance.bypass` to that
   game (or lets them stay in the lobby), and the server list shows "Maintenance" in the message of the

@@ -2,10 +2,10 @@
 
 **Status:** Draft, 2026-12-07. **Depends on:** [Storage](../storage/README.md),
 [Permissions](../permissions/README.md), [Messaging](../messaging/README.md),
-[Social](../social/README.md) (chat log), [Economy](../economy/README.md) (ledger, duplicate reports),
-[Menus](../menus/README.md), [HUD](../hud/README.md) (vanish). **Code:** api in `core:api`, package
-`net.pyrocube.core.api.moderation`; collections in `core:internal`; ban checks in `proxy-plugin` (not
-written yet).
+[Social](../social/README.md) (chat log), [Economy](../economy/README.md) (ledger, duplicate
+reports), [Menus](../menus/README.md), [HUD](../hud/README.md) (vanish). **Code:** api in
+`core:api`, package `net.pyrocube.core.api.moderation`; collections in `core:internal`; ban checks
+in `proxy-plugin` (not written yet).
 
 ## 1. Purpose
 

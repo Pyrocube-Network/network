@@ -2,9 +2,9 @@
 
 **Status:** Draft, 2026-12-07. **Depends on:** [Messaging](../messaging/README.md),
 [Permissions](../permissions/README.md) (rank prefixes), [Moderation](../moderation/README.md)
-(mutes, filter, chat log), [Servers](../servers/README.md) (party warps), [Menus](../menus/README.md).
-**Code:** api in `core:api`, package `net.pyrocube.core.api.social`; collections in `core:internal`
-(not written yet).
+(mutes, filter, chat log), [Servers](../servers/README.md) (party warps),
+[Menus](../menus/README.md). **Code:** api in `core:api`, package `net.pyrocube.core.api.social`;
+collections in `core:internal` (not written yet).
 
 ## 1. Purpose
 
@@ -25,8 +25,8 @@ online status), **parties** (groups that move together) **co-op invitations** an
 
 ## 3. Non-goals
 
-* **Voice chat**, **global chat across every server** (not planned: local chat per
-  instance is the norm in SkyBlock-style games, and moderation is simpler).
+* **Voice chat**, **global chat across every server** (not planned: chat local to the instance keeps
+  conversations among players who can see each other, and moderation is simpler).
 
 ## 4. Design
 
@@ -83,7 +83,10 @@ requests  { _id, from, to, kind: "friend" | "party" | "coop", at, expires }   (T
 
 ### 4.4 Co-op invitations
 
-`/coop invite <player>` (skyblock) creates a `requests` entry of kind `coop`. The invited player gets a
+In games whose profiles can have several members ([storage §4.6](../storage/README.md#46-profiles-creating-selecting-deleting)),
+`/coop invite <player>` creates a `requests` entry of kind `coop`. It is refused if the profile's mode
+has the restriction `pyrocube:no_coop`, or `pyrocube:coop_same_mode` and the invited player's profile
+would have another mode ([storage §4.8](../storage/README.md#48-profile-modes)). The invited player gets a
 confirmation dialog that states what joining means (a new profile shared with the inviter). Accepting
 adds them to the profile ([storage §4.6](../storage/README.md#46-profiles-creating-selecting-deleting)).
 
@@ -133,7 +136,7 @@ guilds {
   to the guild with `$inc`, capped per member per day so one player cannot carry a guild. Levels unlock
   perks: more members, a guild bank, small persistent buffs for members
   ([stats §4.14](../stats/README.md#414-persistent-buffs)).
-* **Guild bank** (from level 10): coins only, deposits by anyone, withdrawals by roles with
+* **Guild bank** (from level 10): money only, in the game's bankable currencies, deposits by anyone, withdrawals by roles with
   `bank_withdraw`, every movement in the ledger. It is shared data with atomic operations, like a
   co-op bank ([economy §4.3](../economy/README.md#43-the-bank)).
 * Guild names and tags pass the chat filter and are unique (case-insensitive index on `nameLower`).

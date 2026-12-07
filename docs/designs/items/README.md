@@ -1,15 +1,15 @@
 # Custom items
 
 **Status:** Draft, 2026-12-07. **Depends on:** [Registry](../registry/README.md),
-[Storage](../storage/README.md) (inventories), [Mechanics](../mechanics/README.md) (abilities), [Stats
-and combat](../stats/README.md) (the list of stats and what they do). **Code:** `core:api`, package
-`net.pyrocube.core.api.item` (not written yet). Item definitions go in the game server modules, as
-Java or as data files.
+[Storage](../storage/README.md) (inventories), [Mechanics](../mechanics/README.md) (abilities),
+[Stats and combat](../stats/README.md) (the list of stats and what they do). **Code:** `core:api`,
+package `net.pyrocube.core.api.item` (not written yet). Item definitions go in the game server
+modules, as Java or as data files.
 
 ## 1. Purpose
 
-Each game adds items vanilla does not have, in the style of SkyBlock-style games: a sword with a
-rarity, stats and an ability used with a right click; armour whose full set gives a bonus; a drill
+Each game adds items vanilla does not have: a sword with a rarity, stats and an ability used with a
+right click; armour whose full set gives a bonus; a drill
 that stores energy and spends it; materials that stack; upgrades, prefixes and enchantments applied
 to one copy. Players keep these items in their profiles, move between instances of the game with
 them, and designers rebalance them after they have been handed out.
@@ -18,6 +18,10 @@ This design says what a custom item is, how it is defined (in Java or in data fi
 recognises it, how it is drawn (name, lore, model), what it carries (rarity, stats, modifiers,
 abilities, energy), how it is saved, how the web API shows it, and what keeps players from forging
 it.
+
+The core (§4 to §19) is what every game with custom items uses. The parts after it (sets,
+accessories, backpacks, sacks, wardrobe, skins, consumables, §20 to §26) are parts a game turns on,
+with its own numbers; nothing in them names a game.
 
 ## 2. Requirements
 
@@ -201,7 +205,7 @@ Definitions live as JSON files in the server module that uses them, packaged in 
 with its code, so every instance of a game has exactly the same items:
 
 ```
-mmorpg/src/main/resources/content/items/
+beta/src/main/resources/content/items/
     swords.json          [ { "id": "pyrocube:flame_sword", ... }, ... ]
     materials.json
 ```
@@ -280,6 +284,9 @@ A definition is shared by every copy and every thread. It has no fields that cha
 **Rarity** says how valuable an item is. It gives the colour of the name and the last line of the
 lore, and some modifiers give more stats on rarer items (§9).
 
+Rarities are entries of a `rarities` registry, declared by each game in order from least to most
+valuable, each with a name and a colour. A game that declares none gets the default set:
+
 | Rarity | Colour |
 |---|---|
 | `common` | white |
@@ -290,7 +297,8 @@ lore, and some modifiers give more stats on rarer items (§9).
 | `mythic` | light purple |
 | `special` | red |
 
-A rarity upgrade (§9) moves a copy one step up; `special` does not move.
+A rarity upgrade (§9) moves a copy one step up; a rarity marked `fixed` (`special` in the default set)
+does not move.
 
 **Category** says what kind of item it is. It decides where the item's stats count (§8), which
 modifiers can be applied to it (§9), whether it is unique by default (§15), and it is written in the
@@ -620,7 +628,7 @@ the player to every instance of the game.
 * **Items lying on the ground are not stored.** PUMP keeps only entities that have an `EntityCodec`.
   A dropped item is lost when its chunk unloads or the server stops, unless an item entity codec is
   added.
-* **Between games:** profiles belong to one game, so a skyblock item never appears in the mmorpg
+* **Between games:** profiles belong to one game, so an item of one game never appears in another
   unless a system moves it on purpose. Ids are unique network-wide, so if that happens it still means
   the right thing.
 * **Rolling deploys:** an instance still running older content sees a new item's id as unknown and
@@ -636,8 +644,8 @@ the player to every instance of the game.
   cooldown), energy capacity, upgrades, sockets, set, flags. A `CustomItem` written by hand publishes
   its id, its name and whatever its own encoder adds.
 * **Modifiers** are published the same way, at `/v1/resources/modifiers`.
-* **Inventories** are part of a profile in the web API, in the format community tools already read for
-  SkyBlock-style APIs: base64 of the gzipped NBT ([web API §6](../web-api/README.md#6-endpoints)).
+* **Inventories** are part of a profile in the web API, in the format community tools for Minecraft
+  data already read: base64 of the gzipped NBT ([web API §6](../web-api/README.md#6-endpoints)).
   They are shown only if the player allows the `inventory` category.
 
 ## 19. Security
@@ -691,15 +699,15 @@ worn together.
 Accessories (talismans, rings) give stats from a dedicated **accessory bag**, not from a slot.
 
 * The bag is a member section `pyrocube:accessories` holding a container of items (encoded like
-  inventories, §17). It starts with 9 slots and grows with upgrades bought from an NPC or unlocked by
-  progression.
+  inventories, §17). Its starting size and how it grows (upgrades bought from an NPC, unlocked by
+  progression) are settings of the game.
 * Only items of category `accessory` can go in. Each accessory has a **family**
   (`pyrocube:speed_talisman` < `speed_ring` < `speed_artifact`); only the best of a family counts, and
   a duplicate shows "Duplicate, no effect" in its lore.
-* **Power:** the bag's total power is the sum of a value per rarity of its counting accessories
-  (common 3, uncommon 5, rare 8, epic 12, legendary 16, mythic 22). The player picks a **power
-  stone** in the bag's menu that turns power into stats (`strength: 0.5 per power`). This makes
-  collecting many cheap accessories worthwhile.
+* **Power** (optional, the game's content gives the numbers): the bag's total power is the sum of a
+  value per rarity of its counting accessories. The player picks a **power stone** in the bag's menu
+  that turns power into stats (`strength: 0.5 per power`). This makes collecting many cheap
+  accessories worthwhile.
 * All of it is one stat source, `accessories`, recomputed when the bag or the chosen stone changes.
 
 ## 22. Backpacks and storage
@@ -797,7 +805,7 @@ Each **unique** copy records where it came from, for support and for duplicate i
 | `Rarity`, `Category`, `ItemStats`, `Modifier`, `Modifiers`, `EnergyStorage`, `Energy` | `core:api` | `net.pyrocube.core.api.item` |
 | The inventory section and the container codec | `core:api` | `net.pyrocube.core.api.item` |
 | The call to `Items.listen`, and the freeze and validation of the registries | `core:api` | `PyroServer.start()` |
-| Item and modifier definitions | `lobby`, `skyblock`, `mmorpg` | `src/main/resources/content/items/`, `content/modifiers/`, and Java in `net.pyrocube.<server>.item` |
+| Item and modifier definitions | `lobby`, `alpha`, `beta` | `src/main/resources/content/items/`, `content/modifiers/`, and Java in `net.pyrocube.<server>.item` |
 
 Nothing goes in `core:internal`: the item system needs only Minestom. Storage of the inventory is the
 storage system's.

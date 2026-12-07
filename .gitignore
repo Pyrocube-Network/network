@@ -46,3 +46,6 @@ logs/
 
 ### Development servers (runServer) ###
 /run/
+
+### Python ###
+__pycache__/
