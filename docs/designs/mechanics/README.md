@@ -1,10 +1,12 @@
 # Mechanics and abilities
 
 **Status:** Draft, 2026-12-07. **Depends on:** [Registry](../registry/README.md),
-[Custom items](../items/README.md) (the main source of abilities), [Storage](../storage/README.md)
-(long cooldowns), [stats and combat](../stats/README.md) (mana, damage, the stats a mechanic scales
-with). **Code:** `core:api`, package `net.pyrocube.core.api.mechanic` (not written yet). Mechanics
-specific to one game go in that game's module.
+[Custom items](../items/README.md) (the main source of abilities),
+[Capabilities](../capabilities/README.md) (costs paid by the source item),
+[Storage](../storage/README.md) (long cooldowns), [stats and combat](../stats/README.md) (mana,
+damage, the stats a mechanic scales with). **Code:** `core:api`, package
+`net.pyrocube.core.api.mechanic` (not written yet). Mechanics specific to one game go in that game's
+module.
 
 ## 1. Purpose
 
@@ -89,7 +91,7 @@ public interface MechanicContext {
     Entity target();              // for hit, kill and damaged; null otherwise
     Point block();                // the block clicked, for right clicks on a block; null otherwise
     double stat(Stat stat);       // the caster's current value of a stat (stats system)
-    void replaceSource(ItemStack stack); // for mechanics that change their item (charges, energy)
+    ItemAccess sourceAccess();    // the source where it lies: its capabilities, and replacing it
 }
 ```
 
@@ -123,7 +125,7 @@ public record Ability<P>(
         Mechanic<P> mechanic,
         P params,                   // decoded at start (§4.1)
         int mana,                   // cost in mana, 0 for none
-        long energy,                // cost in energy of the source item, 0 for none
+        Map<ResourceType, Long> resources, // cost taken from the source item's storage, by type
         Duration cooldown,
         String cooldownGroup,       // abilities with one group share their cooldown
         int interval,               // for held, worn and full_set
@@ -149,7 +151,7 @@ trigger (event or tick)
       └─ for each, in the order the source lists them:
           1. cooldown    not ready ──► feedback "Blink is on cooldown (1.2s)", stop
           2. refuse      mechanic.refuse(...) gives a reason ──► feedback with it, stop
-          3. costs       not enough mana or energy ──► feedback "Not enough mana", stop
+          3. costs       not enough mana or resources ──► feedback "Not enough mana", stop
           4. AbilityUseEvent (cancellable)   cancelled ──► stop, silently (the canceller explains)
           5. take the costs, start the cooldown
           6. mechanic.run(context, params)
@@ -188,7 +190,7 @@ marks the tick, and later click triggers in the same tick are ignored.
 | Cost | Taken from | Provided by |
 |---|---|---|
 | `mana` | the player's mana | the stats system: `Mana.has(player, n)`, `Mana.take(player, n)` |
-| `energy` | the source item | items: `Energy.extract` on the source, then `replaceSource` ([items §11](../items/README.md#11-energy-storage)) |
+| `resources` | the source item | `Capabilities.RESOURCES.item(sourceAccess())`, extracted type by type ([capabilities §4.7](../capabilities/README.md#47-resourcestorage-the-standard-capability), [items §11](../items/README.md#11-stored-resources)) |
 
 * Every cost of an ability is checked before any is taken, then all are taken. Everything runs on the
   player's tick thread, so nothing can change in between.
@@ -360,7 +362,7 @@ The general ones, in `core:api`, so every game can use them:
 | `pyrocube:heal` | `amount`, `radius` | Heals the caster, and allies within `radius`. |
 | `pyrocube:effect` | `effect`, `duration`, `amplifier`, `on` (`self` or `target`) | Gives a vanilla potion effect. |
 | `pyrocube:stat_boost` | `stat`, `amount`, `duration` | Raises a stat for a while (through the stats system). |
-| `pyrocube:charge_items` | `amount` | Moves energy from the source item to the other energy items of the inventory. |
+| `pyrocube:charge_items` | `resource`, `amount` | Moves up to `amount` of `resource` (a type or a tag) from the source item to the other items of the inventory that store it. |
 
 Games add their own (`pyrocube:island_teleport` in alpha) in their modules.
 
@@ -459,7 +461,8 @@ Used by an item, in its data file ([items §6.3](../items/README.md#63-data-file
 * **Sneak variants** win over the plain trigger only when the item has them.
 * **Cooldown groups:** two copies of an item share their cooldown; two items with one group share it.
 * **Long cooldowns** survive leaving and joining again; short ones do not need to.
-* **Energy cost:** the source item loses the energy, and is replaced in its slot.
+* **Resource cost:** the source item loses each amount of its cost, and the changed stack is in its
+  slot; with too little of any one, nothing is taken.
 * **Passives:** a player with no passive abilities runs nothing; putting on the last piece of a set
   starts the set ability once, taking one off stops it.
 * **A mechanic that throws** is logged, costs are kept, the server keeps running.

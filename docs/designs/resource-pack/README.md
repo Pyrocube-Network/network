@@ -34,24 +34,33 @@ reproducibly, how it is checked against the content, where it is hosted, and how
 ```
 resource-pack/
   pack.mcmeta
-  assets/pyrocube/
-    textures/item/flame_sword.png
+  assets/pyrocube/             shared: the systems' HUD, menus and sounds, shared content
+    textures/item/…
     models/item/…              hand-made models, when a texture is not enough
     items/…                    hand-made item model definitions
     font/hud.json              icons (§4.4)
     textures/font/…
     sounds.json, sounds/…
+  assets/alpha/                the content of one game, in the same layout
+    textures/item/flame_sword.png
+  assets/beta/
 ```
 
 The folder is in the repository, next to the code, so content and its look change in the same
 commit.
+
+**One namespace per game.** Ids are unique only within a game
+([registry §4.4](../registry/README.md#44-ids)), but the pack is one for the network (K1), so the look of a
+game's content is in the game's namespace: alpha's item `pyrocube:token` draws `alpha:token`, beta's
+draws `beta:token`, and they never collide. Shared content uses `pyrocube`, which every game may use.
+Validation (§4.3) refuses content of a game that points into another game's namespace.
 
 ### 4.2 Building
 
 `./gradlew buildResourcePack`:
 
 1. copies `resource-pack/`;
-2. **generates** item model definitions (`assets/pyrocube/items/<id>.json`) and simple models for every
+2. **generates** item model definitions (`assets/<namespace>/items/<path>.json`) and simple models for every
    texture in `textures/item/` that has no hand-made definition (K4);
 3. writes `pack-manifest.json`: every item model id, font and sound in the pack;
 4. zips it **reproducibly**: entries sorted, fixed timestamps, fixed compression, so identical sources
@@ -109,7 +118,8 @@ Worn armour can have its own textures, not only the item in hand:
 ### 4.8 Custom block states
 
 * The block allocator ([blocks §4.9](../blocks/README.md#49-custom-block-looks)) keeps
-  `resource-pack/block_states.lock`: one line per custom block, with its note block or mushroom state.
+  `resource-pack/block_states.lock`: one line per custom block of each game (`alpha pyrocube:smelter`),
+  with its note block or mushroom state. Every game draws from the same states, the pack being one.
   The lock is committed; new blocks get the next free state, existing ones never move.
 * The build writes `assets/minecraft/blockstates/note_block.json` (and the mushroom ones) from the
   lock: every allocated state points to its custom model, every unallocated state to the vanilla
@@ -136,6 +146,8 @@ glyphs:
   maintained by translators; missing keys fall back to English on the client.
 * Messages of the server (chat, menus) use translation keys too, in `assets/pyrocube/lang/` with the
   `pyrocube.` prefix, so menus show in the player's client language without the server knowing it.
+* A key has one text: a key written with two different English texts (two games' content using one
+  key) is a build error. Keys of a game's content include the game ([registry §4.13](../registry/README.md#413-translations)).
 * A report lists, per language, the percentage of keys translated, as part of the build output.
 
 ### 4.11 Version overlays

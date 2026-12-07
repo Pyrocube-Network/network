@@ -96,8 +96,8 @@ Errors:
 | `GET /v1/player?uuid=` or `?name=` | yes | the account: name, first and last join, rank, account sections the player allows (network-wide achievements), and the list of their profiles per game |
 | `GET /v1/profiles?uuid=&game=` | yes | every profile of the player in the game, with their members |
 | `GET /v1/profile?id=` | yes | one profile, with its members |
-| `GET /v1/resources` | no | the published registries, with their number of entries and when they were last published |
-| `GET /v1/resources/{registry}` | no | the public form of every entry of a registry: `items`, `modifiers`, `mechanics`, `quests`, `stats`, `blocks`, `entities`, `sections`. Retired entries only with `?retired=true`. |
+| `GET /v1/resources` | no | the published registries of each game and of `network`, with their number of entries and when they were last published |
+| `GET /v1/resources/{game}/{registry}` | no | the public form of every entry of a registry of one game: `items`, `modifiers`, `mechanics`, `quests`, `stats`, `blocks`, `entities`, `sections`. Ids are unique only within a game ([registry §4.4](../registry/README.md#44-ids)): `{game}` is a game id, or `network` for the network-wide entries (account sections, account quests and currencies). Retired entries only with `?retired=true`. |
 | `GET /v1/pack/{sha1}.zip` | no | the network's resource pack with that hash, from GridFS; cached forever ([resource pack §4.5](../resource-pack/README.md#45-hosting)) |
 | `GET /v1/status`, `GET /v1/status/player?uuid=` | no, yes | [network status](#network-status), [online status](#online-status) |
 | `GET /v1/auctions…`, `GET /v1/bazaar` | no (player auctions: yes) | [auctions](#auctions), [bazaar](#bazaar), for games that open them ([economy §4.19](../economy/README.md#419-games-and-the-economy)); `404` for the others |
@@ -236,7 +236,7 @@ join date, and its public description ([social §4.6](../social/README.md#46-gui
 
 ### Resource changes
 
-`GET /v1/resources/changes?since=<ISO date>&registry=` (no key) returns the content changelog
+`GET /v1/resources/changes?since=<ISO date>&game=&registry=` (no key) returns the content changelog
 ([registry §4.14](../registry/README.md#414-content-changelog)): what was added, changed or retired,
 by build. Tools refresh their copy of the resources only when something changed.
 

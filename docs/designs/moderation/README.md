@@ -53,8 +53,7 @@ punishments {
 * **Reasons** are content (`content/punishment_reasons.json`): `cheating`, `chat_abuse`, `scamming`,
   `exploiting`, each with a ladder of durations by number of previous punishments for the same reason
   (D2): `cheating: [30d, 90d, permanent]`. Staff choose a reason in a menu; the duration follows.
-* **Kicks** and **warnings** are recorded for history; warnings are shown to the player at their next
-  join.
+* **Kicks** and **warnings** are recorded for history; warnings are shown to the player at their next join.
 
 ### 4.2 Enforcement
 

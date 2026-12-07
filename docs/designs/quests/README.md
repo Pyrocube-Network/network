@@ -52,7 +52,7 @@ progress is saved, how rewards are never lost, how they are shown, and how the w
 |---|---|
 | **Quest definition** | What a quest or an advancement is: its stages, conditions, rewards, repeat rule. An entry of the `quests` registry. |
 | **Kind** | `quest` (offered, accepted, tracked) or `advancement` (starts by itself, shown in the advancement screen). |
-| **Scope** | `member`: progress belongs to the player's profile in one game. `account`: progress belongs to the player, in every game (network-wide advancements). |
+| **Scope** | `member`: progress belongs to the player's profile in one game. `account`: progress belongs to the player, in every game (network-wide advancements); such quests are network-wide entries, defined in shared content ([registry §4.4](../registry/README.md#44-ids)). |
 | **Stage** | A step of a quest. Stages are done in order; a stage is complete when all its objectives are (or any, if the stage says so). |
 | **Objective** | Something to do, with a target count: "kill 10 `pyrocube:cave_spider`". Built from an **objective type**. |
 | **Condition** | Something that must be true to start: "quest X completed", "mining level 5". Built from a **condition type**. |
@@ -461,7 +461,7 @@ objectives, rewards, progress), and differ in how they start and are shown:
 
 ## 11. In the web API
 
-* **Definitions** are published by the registry and served at `/v1/resources/quests`: id, kind,
+* **Definitions** are published by the registry and served at `/v1/resources/{game}/quests` (account quests under `network`): id, kind,
   scope, name, description, category, stages with their texts and objectives, rewards described,
   repeat rule. Hidden advancements are published without their name and description.
 * **Progress** is part of the member (`member` scope) and of the player (`account` scope) in the web

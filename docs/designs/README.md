@@ -54,9 +54,10 @@ Grouped by layer. A system depends only on those above it or beside it, never on
 
 | System | Status | What it is |
 |---|---|---|
-| [Custom items](items/README.md) | Draft | Items defined in code or in data files, with rarity, stats, modifiers, abilities and energy storage. Identified by `pyrocube:id`, drawn from their definition. |
+| [Capabilities](capabilities/README.md) | Draft | Interfaces that blocks, items and entities expose and anything can find, like NeoForge's capabilities. Resources of any kind (energy, fluids, mana, ...) are data: registered types, held in named tanks, moved by one contract. |
+| [Custom items](items/README.md) | Draft | Items defined in code or in data files, with rarity, stats, modifiers, abilities and stored resources. Identified by `pyrocube:id`, drawn from their definition. |
 | [Mechanics and abilities](mechanics/README.md) | Draft | Reusable behaviours (teleport, projectile, heal, ...) with parameters, and the pipeline that runs an ability: trigger, cooldown, cost, event, run. |
-| [Custom blocks and machines](blocks/README.md) | Draft | Server-decided breaking, drops, regenerating blocks, machines with offline progress, energy networks over cables. |
+| [Custom blocks and machines](blocks/README.md) | Draft | Server-decided breaking, drops, regenerating blocks, machines with offline progress, cables and pipes that move any resource and items. |
 | [Mobs, spawning and loot](mobs/README.md) | Draft | Mob definitions with stats and AI presets, spawn zones, bosses, and the loot tables shared by mobs, blocks and fishing. |
 | [Recipes and crafting](recipes/README.md) | Draft | Shaped, shapeless, machine and upgrade recipes, matched by item id, crafted in a server-driven grid, locked by unlocks. |
 | [NPCs and dialogue](npcs/README.md) | Draft | NPCs as content placed in worlds, player skins, per-player visibility, dialogue trees built from quest conditions and rewards. |
@@ -88,7 +89,7 @@ Each step needs only the steps before it, and ends with something playable or te
 1. **Registry, storage, servers** (with the proxy plugin), **permissions**: players join, move between
    instances, keep their data.
 2. **Messaging, HUD, menus**: the plumbing every visible feature uses.
-3. **Items, stats, mechanics, regions**: holding, fighting with and using custom items in safe areas.
+3. **Items, capabilities, stats, mechanics, regions**: holding, fighting with and using custom items in safe areas.
 4. **Mobs and loot, blocks, resource pack**: something to fight and mine, and how it all looks.
 5. **Skills, recipes, quests, NPCs**: progression.
 6. **Economy, social, islands**: trading and owned worlds, the loop of Project Alpha.
@@ -120,6 +121,7 @@ Each step needs only the steps before it, and ends with something playable or te
   │      │           └── abilities ──► mechanics                                                  │
   │      ├── quests, skills, collections ── listen to events of items, combat, blocks, NPCs, ...  │
   │      ├── blocks, entities ──► worlds (PUMP; islands uploaded to GridFS)                        │
+  │      ├── capabilities: resources and slots of blocks, items, entities ◄── cables, pipes       │
   │      ├── recipes, shops, auctions, mailbox ──► economy                                        │
   │      └── data sections ──► storage: every system keeps its player state in its own section    │
   │                                                                                               │
@@ -163,8 +165,10 @@ one says so and says why.
    [items §19](items/README.md#19-security)).
 2. **Ids are strings, namespaced and forever.** Content is identified by an Adventure key
    (`pyrocube:flame_sword`) saved as a string, never by a number whose value depends on the order of
-   registration. An id is unique across the whole network within its registry, and once saved it is
-   never renamed or reused for something else. See [registry §4.4](registry/README.md#44-ids).
+   registration. An id is unique within its registry in one game (two games can give one id two
+   meanings); the few ids read by several games, saved in the account or sent between them, are
+   unique across the network. Once saved, an id is never renamed or reused for something else. See
+   [registry §4.4](registry/README.md#44-ids).
 3. **Unknown data is kept, never destroyed.** What a server does not understand (a removed plugin,
    content of another server, a newer version) is stored back unchanged, so it works again when its
    code is back. PUMP already does it for block handlers and entities, items do it for unknown ids,

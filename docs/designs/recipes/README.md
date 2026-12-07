@@ -84,12 +84,18 @@ ingredients, how upgrade recipes keep an item's modifiers, unlocking, and machin
   "id": "pyrocube:recipe/smelt_iron",
   "type": "machine",
   "machine": "pyrocube:smelting",
-  "inputs": [ { "item": "minecraft:raw_iron", "count": 1 } ],
+  "inputs": [ { "item": "minecraft:raw_iron", "count": 1 },
+              { "resource": "pyrocube:energy", "amount": 400 } ],
   "outputs": [ { "item": "minecraft:iron_ingot", "count": 1 } ],
-  "energy": 400,
   "ticks": 100
 }
 ```
+
+An input or an output is an item (`item`, `count`) or a resource (`resource`, `amount`), any type a
+game registers ([capabilities §4.6](../capabilities/README.md#46-resource-types)); an input can name a tag
+(`#pyrocube:fluids`). Resources are taken from the machine's own tanks and given into them, so a
+melter's recipe has `{ "resource": "pyrocube:molten_iron", "amount": 144 }` as an output, and a
+generator's has energy. A recipe whose outputs would not fit does not start.
 
 Machines ([blocks §4.6](../blocks/README.md#46-machines)) list the recipe group they accept
 (`pyrocube:smelting`) and run the first recipe whose inputs are present.
@@ -205,4 +211,4 @@ before confirming, with its cost, and the combine is refused when `apply` refuse
 * Taking a result takes exactly the ingredients; shift-click crafts the right number of times.
 * A locked recipe gives nothing.
 * An upgrade recipe keeps the base's uuid and modifiers.
-* Machine recipes consume inputs and energy and produce outputs after their ticks.
+* Machine recipes consume their inputs, items and resources, and produce their outputs after their ticks.

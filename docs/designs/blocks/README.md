@@ -2,20 +2,21 @@
 
 **Status:** Draft, 2026-12-07. **Depends on:** [Registry](../registry/README.md) (`blocks`), the
 [worlds api and PUMP](../../pump/CUSTOM_CONTENT.md) (block handlers and NBT),
-[Custom items](../items/README.md) (placing items, energy contract), [Stats](../stats/README.md)
-(mining speed, fortune), [Regions](../regions/README.md), [Menus](../menus/README.md),
-[Recipes](../recipes/README.md) (machine recipes), [Mobs §4.6](../mobs/README.md#46-loot-tables)
-(drops). **Code:** `core:api`, package `net.pyrocube.core.api.block` (not written yet).
+[Custom items](../items/README.md) (placing items), [Capabilities](../capabilities/README.md)
+(resource storage, item slots), [Stats](../stats/README.md) (mining speed, fortune),
+[Regions](../regions/README.md), [Menus](../menus/README.md), [Recipes](../recipes/README.md)
+(machine recipes), [Mobs §4.6](../mobs/README.md#46-loot-tables) (drops). **Code:** `core:api`,
+package `net.pyrocube.core.api.block` (not written yet).
 
 ## 1. Purpose
 
 Minestom has no vanilla block behaviour: breaking takes whatever time the client decides, no drops,
 no crop growth, no fluids flowing, no furnaces. Games need blocks to break at a speed set by stats
 and tools, drop loot and regenerate in mines, and many want **machines**: blocks that process items
-over time and use **energy**, connected by **cables**. Which blocks and machines exist is content of
-each game; this design gives the mechanisms. This design defines custom blocks,
-breaking, placing, the vanilla behaviours the games need, machines with offline progress, and energy
-networks.
+over time and use **resources** (energy, fluids, whatever a game defines), connected by **cables**
+and **pipes**. Which blocks, machines and resources exist is content of each game; this design gives
+the mechanisms. This design defines custom blocks, breaking, placing, the vanilla behaviours the
+games need, machines with offline progress, and the networks that move resources and items.
 
 ## 2. Requirements
 
@@ -25,7 +26,7 @@ networks.
 | B2 | Drops come from loot tables and count for skills and collections. |
 | B3 | Machines keep their state with the chunk (PUMP), and catch up on the time their chunk was unloaded. |
 | B4 | Machine and network tick costs are bounded per chunk and per island. |
-| B5 | Energy moves through one contract shared with items. |
+| B5 | Resources and items move through the capabilities shared with items and entities ([Capabilities](../capabilities/README.md)): one network for every resource. |
 | B6 | Removing a machine's code keeps its data (PUMP placeholder handler). |
 
 ## 3. Non-goals
@@ -46,8 +47,8 @@ networks.
   "breaking_power": 2,
   "drops": "pyrocube:blocks/smelter",
   "item": "pyrocube:smelter",
-  "machine": { "recipes": "pyrocube:smelting", "energy": { "capacity": 20000, "max_input": 200 },
-               "slots": { "input": 1, "output": 4 }, "tick": 20 }
+  "storage": { "energy": { "accepts": "pyrocube:energy", "capacity": 20000, "max_input": 200, "role": "input" } },
+  "machine": { "recipes": "pyrocube:smelting", "slots": { "input": 1, "output": 4 }, "tick": 20 }
 }
 ```
 
@@ -55,6 +56,9 @@ networks.
   whose id is the key of its `BlockHandler`, so PUMP stores and restores it with the chunk.
 * `block` is the state the client sees. `strength` and `breaking_power` decide breaking (§4.3).
 * `item` is the item that places it and that it drops by default (the same id in both registries).
+* `storage` gives the block its tanks and the `RESOURCES` capability ([capabilities §4.8](../capabilities/README.md#48-tanks-the-storage-of-every-definition)); a
+  machine's `slots` give it the `ITEMS` capability
+  ([capabilities §4.10](../capabilities/README.md#410-itemslots-the-second-standard-capability)).
 * Vanilla blocks get breaking and drops from `content/block_properties.json` (strength, power, drop
   table, skill XP) without being custom blocks.
 
@@ -104,35 +108,45 @@ Implemented as block handlers or small tick systems, only where a game asks for 
 A machine is a custom block with a tickable `BlockHandler`:
 
 * **State lives in the block's NBT** (PUMP's rule, [CUSTOM_CONTENT.md](../../pump/CUSTOM_CONTENT.md#rules-for-machines)):
-  progress, stored energy, owner profile, `last_tick` (wall-clock time), and its slots as NBT item
+  progress, its tanks (`storage`), owner profile, `last_tick` (wall-clock time), and its slots as NBT item
   containers. The handler writes its state back with `instance.setBlock(pos, block.withNbt(...))` when
   it changes.
 * **Ticks** every `tick` ticks (20 by default), staggered by position so machines of one chunk do not
   all run in the same tick.
 * **Processing:** a machine recipe ([recipes §4.4](../recipes/README.md#44-machine-recipes)) takes
-  inputs, energy per operation and time, and produces outputs into output slots.
-* **Menu:** right click opens a menu with its slots, progress and energy
+  items from input slots and resources (energy, a fluid) from its tanks, takes time, and produces
+  items into output slots and resources into its tanks.
+* **Menu:** right click opens a menu with its slots, tanks and progress
   ([menus §4.3](../menus/README.md#43-input-slots)); the region's `interact` flag decides who may.
 * **Offline progress (B3):** when a chunk loads, each machine computes the time since `last_tick`
-  (capped at 24 hours), and runs that many operations at once, limited by its inputs, energy and
-  output space. Islands are unloaded when nobody is there, so this is how machines "work while you
+  (capped at 24 hours), and runs that many operations at once, limited by its inputs (items and
+  resources) and output space. Islands are unloaded when nobody is there, so this is how machines "work while you
   are away".
 * **Breaking a machine** gives its item with the machine's state in the item's `custom_data`
-  (energy, upgrade level), and its slot contents to the breaker (or their mailbox). Placing the item
+  (its tanks, upgrade level), and its slot contents to the breaker (or their mailbox). Placing the item
   again restores it.
 * **Removed code (B6):** an unregistered machine becomes PUMP's placeholder handler, with its NBT
   kept unchanged; it works again when its code is back.
 
-### 4.7 Energy networks
+### 4.7 Resource networks
 
-* **Cables** are custom blocks. A **network** is the set of cables connected by faces, plus the
-  machines touching them.
-* Networks are built when their chunks load and rebuilt locally when a cable or machine is placed or
-  broken (a search from the changed block, limited to loaded chunks and to 4096 blocks).
-* Every 20 ticks a network moves energy: producers (generators, solar panels) give what they made,
-  storage blocks buffer, consumers take up to their `max_input`, by priority. All through the
-  `EnergyStorage` contract ([items §11](../items/README.md#11-energy-storage)) (B5), so a machine can
-  also charge an item in its slot.
+* **Cables** are custom blocks that carry resources. A cable's definition says what it carries and
+  how much per second: `"cable": { "carries": "pyrocube:energy", "rate": 1000 }`, or a tag
+  (`"#pyrocube:fluids"`) for a pipe that carries any fluid. A game adds one cable per resource it
+  wants moved (energy cables, fluid pipes, mana conduits); the network code is the same for all (B5).
+* A **network** is the set of connected cables of one kind, plus the blocks touching them that expose
+  `Capabilities.RESOURCES` on the touching side ([capabilities §4.7](../capabilities/README.md#47-resourcestorage-the-standard-capability)). Each of those is held in a
+  `BlockCapabilityCache`, whose invalidation rebuilds the network locally
+  ([capabilities §4.4](../capabilities/README.md#44-caches-for-blocks)).
+* Networks are built when their chunks load and rebuilt locally when a cable, or a block next to
+  one, is placed or broken (a search from the changed block, limited to loaded chunks and to 4096
+  blocks).
+* Every 20 ticks a network moves, for each type it carries, from the storages whose role is `output`
+  (generators, a melter's metal) to those whose role is `input` (machines), by priority, up to its
+  rate; `buffer` storages (batteries, tank blocks) take what the inputs left and give what they still
+  miss. A cable carrying a tag moves each type found in an output to the inputs that accept it, and
+  the rate is shared. Every move is the capabilities' `move`, so nothing is created or lost, and a
+  machine charges an item in its slot the same way.
 * A network that crosses an unloaded chunk is split there; nothing ticks in unloaded chunks.
 
 ### 4.8 Limits
@@ -149,7 +163,8 @@ texture, a mithril ore), the pack redefines block states the game never uses:
 * **Note block states:** 800 combinations of instrument, note and powered. The network never uses note
   blocks as note blocks, so every state can be a custom model. **Mushroom stem and block faces** give
   more.
-* A block definition says `"look": { "model": "pyrocube:block/smelter" }` instead of a vanilla state.
+* A block definition says `"look": { "model": "alpha:block/smelter" }` instead of a vanilla state (a
+  model of the game's namespace, [resource pack §4.1](../resource-pack/README.md#41-sources); alpha's here).
   At build time, an allocator gives each such block a free state, and writes the mapping to
   `resource-pack/block_states.lock` in the repository, so a block keeps its state forever and saved
   worlds stay right ([resource pack §4.8](../resource-pack/README.md#48-custom-block-states)).
@@ -198,7 +213,9 @@ golem, a drone) and decides which exist; this design gives the mechanism.
 
 ### 4.12 Item transport
 
-Items move between machines and storage through **pipes**, built like energy networks (§4.7):
+Items move between machines and storage through **pipes**, built like resource networks (§4.7), with
+the `ITEMS` capability ([capabilities §4.10](../capabilities/README.md#410-itemslots-the-second-standard-capability))
+instead of `RESOURCES`:
 
 * A pipe network connects inventories (machines' slots, storage blocks, chests). **Extraction**
   pipes pull from the block they face, **insertion** is into any other connected inventory.
@@ -207,7 +224,7 @@ Items move between machines and storage through **pipes**, built like energy net
   and priorities.
 * Moved items keep their data exactly (unique items move as themselves), and movements of unique
   items between inventories of the same island are not ledger lines: they stay within one owner.
-* Networks cross only loaded chunks, like energy. Limits per island (§4.8) count pipes.
+* Networks cross only loaded chunks, like resource networks. Limits per island (§4.8) count pipes.
 
 ### 4.13 Machine upgrades
 
@@ -215,9 +232,9 @@ Machines have **upgrade slots** for items of category `upgrade`:
 
 | Upgrade | Effect |
 |---|---|
-| speed | operations take less time, use more energy |
-| efficiency | less energy per operation |
-| capacity | more storage slots or energy |
+| speed | operations take less time, consume more resources |
+| efficiency | fewer resources consumed per operation |
+| capacity | more storage slots or tank capacity |
 | fortune | a chance of extra output (ores, crops) |
 | auto-sell | outputs are sold to the NPC price into the owner's mail, in batches |
 
@@ -248,6 +265,10 @@ one face.
 * A formed structure unlocks bigger recipes or rates; breaking any part unforms it, and the
   controller stops.
 * Parts are ordinary custom blocks marked as parts, so breaking and drops work as usual.
+* **Hatches:** a part can expose the controller's capabilities (its tanks, its slots) on its own
+  faces, through a provider that asks the controller, so a cable or a pipe can connect to the
+  structure anywhere. Forming and unforming call `Capabilities.invalidate` for every hatch
+  ([capabilities §4.4](../capabilities/README.md#44-caches-for-blocks)).
 
 ## 5. Where the code lives
 
@@ -281,6 +302,7 @@ one face.
   player-placed blocks.
 * A machine saved, unloaded for one hour and loaded again has done one hour of work, limited by its
   inputs and output space.
-* Breaking and placing a machine keeps its energy and level.
-* A network moves energy from a generator to a machine; breaking the cable between them stops it.
+* Breaking and placing a machine keeps its tanks and level.
+* An energy cable moves energy from a generator to a machine, and a fluid pipe moves water from a
+  pump to a tank, with the same network code; breaking the cable between them stops it.
 * An unregistered machine handler keeps its NBT through a save.

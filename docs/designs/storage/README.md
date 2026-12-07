@@ -11,8 +11,7 @@ and every later system with player state.
 ## 1. Purpose
 
 Player data must follow the player across the network: between instances of one game
-(`alpha-1`, `alpha-2`), and between games (rank, settings and achievements from the lobby to
-beta). The per-world store that exists today (`world.players()`, PUMP files on one server's
+(`alpha-1`, `alpha-2`), and between games (rank, settings and achievements from the lobby to beta). The per-world store that exists today (`world.players()`, PUMP files on one server's
 disk) cannot do that.
 
 This design puts player data in MongoDB. It says how the data is organised (accounts, profiles,
@@ -190,6 +189,7 @@ public record DataSection<T>(
 |---|---|
 | **One system owns a section.** No other system writes it, and others read it only through the owner's api. | Data has one meaning and one place where it is changed. |
 | **Unknown sections are kept.** A server saves only the sections it has registered, with one `$set` per section, so sections of systems it does not run are never touched. | S6, [principle 3](../README.md#principles-every-design-follows). The lobby saves the account without knowing the alpha sections. |
+| **Account sections are network-wide**: their ids are unique across the network, and they are defined in shared content ([registry §4.4](../registry/README.md#44-ids)). Member sections are per game. | Every game loads and saves the account; a member belongs to one game. |
 | **The codec reads every past layout.** New fields are optional with a default (`StructCodec` optional fields). An incompatible change adds `v: 2` inside the section, and the codec reads both versions. | S8: no migration of the database, old members are read when they log in. |
 | **Encoded values are plain JSON types**: strings, numbers, booleans, documents, arrays, dates. UUIDs and keys are strings. Item stacks are the one exception (§4.5). | S7: readable in tools, queryable, and the web API can turn them into JSON without game code. |
 | **A section has an API category**, or none. Several sections can share a category (`inventory` covers the inventory and the ender chest sections). | The web API shows a section only if the player allows its category ([web API §7](../web-api/README.md#7-privacy)). A section without category is never public. |
@@ -384,13 +384,10 @@ when a system asks for it with `save()` after something valuable (a trade, a pur
    Nothing changes during the encoding, so the snapshot is consistent. Encoding is in memory and
    cheap.
 2. **On a virtual thread:** one transaction:
-   * `players`: `updateOne({ _id, "lease.server": <me> }, { $set: { "sections.<id>": … for each
-     ACCOUNT section }, $inc: { version: 1 } })`. If it matches nothing, the lease was lost: the
-     transaction is aborted (§6).
-   * `members`: `updateOne({ _id }, { $set: { "sections.<id>": … for each MEMBER section, index: …,
-     savedAt: $$NOW } })`.
-3. Commit. The driver's `withTransaction` retries the transient errors MongoDB reports.
-4. Copy the saved member to the cache, with the version it was saved at (§5.12). A failure here is
+   * `players`: `updateOne({ _id, "lease.server": <me> }, { $set: { "sections.<id>": … for each ACCOUNT section }, $inc: { version: 1 } })`. If it matches nothing, the lease was lost: the transaction is aborted (§6).
+   * `members`: `updateOne({ _id }, { $set: { "sections.<id>": … for each MEMBER section, index: …, savedAt: $$NOW } })`.
+1. Commit. The driver's `withTransaction` retries the transient errors MongoDB reports.
+2. Copy the saved member to the cache, with the version it was saved at (§5.12). A failure here is
    only logged: the save is already safe in MongoDB.
 
 | Decision | Why |
@@ -437,8 +434,7 @@ time, because members play on different servers. It is therefore **not** a snaps
 
 ### 5.8 Reading offline players
 
-Many features show another player's data without playing as them: viewing a profile (`/profile
-<player>`), the co-op collections total, moderation's `/inspect`, leaderboards.
+Many features show another player's data without playing as them: viewing a profile (`/profile <player>`), the co-op collections total, moderation's `/inspect`, leaderboards.
 
 * `Players.peek(uuid, game)` returns a **read-only view**: the account, the selected profile and its
   members, decoded with the same section codecs. It never takes a lease and has no `save`.
@@ -492,8 +488,7 @@ Every server exports, on its metrics endpoint ([servers §4.13](../servers/READM
 ### 5.12 Cache in Valkey
 
 MongoDB stays the only truth. An optional **Valkey** server keeps copies of what is read again and
-again, so those reads do not reach MongoDB. Anything in it can be lost, old or unreachable at any
-moment, at no cost but a slower read (S11).
+again, so those reads do not reach MongoDB. Anything in it can be lost, old or unreachable at any moment, at no cost but a slower read (S11).
 
 | Key | Value | Written | Read | Lifetime |
 |---|---|---|---|---|

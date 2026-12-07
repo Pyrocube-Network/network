@@ -97,8 +97,10 @@ The **bank** is not a store: it holds amounts of the currencies a game makes ban
   ([principle 3](../README.md#principles-every-design-follows)). A game reads the account purse without
   touching another game's account currencies.
 * A currency used by several games (network tokens) is declared once, in shared content, and
-  registered by every server that uses it. Its id is unique across the network, like every id
-  ([registry §4.4](../registry/README.md#44-ids)).
+  registered by every server that uses it. **Every currency of the `account` store is network-wide**
+  ([registry §4.4](../registry/README.md#44-ids)): the account purse is read by every game, so its ids are
+  unique across the network and defined in shared content. A `member` currency's id is unique only
+  within its game.
 
 ### 4.2 Purses
 

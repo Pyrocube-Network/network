@@ -12,12 +12,12 @@ paths a call takes through them. It stays above the level of files. For the buil
            ┌───────▼────────┐
            │ Velocity proxy │  + proxy-plugin (no code yet)
            └───┬───┬────┬───┘   modern forwarding (VELOCITY_SECRET)
-       ┌───────┘   │    └────────┐
- ┌─────▼────┐ ┌────▼─────┐ ┌─────▼────┐
- │  lobby   │ │  alpha   │ │   beta   │   one Minestom process each, one shadow jar each
- │  :25565  │ │  :25566  │ │  :25567  │
- └─────┬────┘ └────┬─────┘ └─────┬────┘
-       └───────────┼─────────────┘
+       ┌───────┘   │    └────────┬────────────┐
+ ┌─────▼────┐ ┌────▼─────┐ ┌─────▼────┐ ┌─────▼────┐
+ │  lobby   │ │  alpha   │ │   beta   │ │ sandbox  │   one Minestom process each, one shadow jar each
+ │  :25565  │ │  :25566  │ │  :25567  │ │  :25568  │
+ └─────┬────┘ └────┬─────┘ └─────┬────┘ └─────┬────┘
+       └───────────┼─────────────┴────────────┘
            world directories on disk (PUMP format), logs/
 ```
 
@@ -35,6 +35,7 @@ pyrocube-network/
 ├── lobby/             game servers: one PyroServer subclass each
 ├── alpha/
 ├── beta/
+├── sandbox/         a server for trying things out by hand, not a game
 ├── proxy-plugin/      the Velocity plugin (empty)
 ├── gradle/            version catalog (libs.versions.toml), wrapper
 ├── docs/              this, BUILD.md, api/, pump/, designs/
@@ -45,8 +46,8 @@ pyrocube-network/
 ## Modules and the dependency rule
 
 ```
- lobby / alpha / beta ──compileOnly──▶ core:api ◀──api── core:internal
-                     └──runtimeOnly──────────────────────▶ core:internal
+ lobby / alpha / beta / sandbox ──compileOnly──▶ core:api ◀──api── core:internal
+                               └──runtimeOnly──────────────────────▶ core:internal
 
  proxy-plugin ──compileOnly──▶ core:api, velocity-api   (nothing bundled yet)
 ```
@@ -55,7 +56,7 @@ pyrocube-network/
 |---|---|---|
 | `core:api` | the contracts and the thin code every server shares: `PyroServer`, the console, logging, the worlds api | Minestom, slf4j |
 | `core:internal` | the implementations of the api's services, the PUMP world format and its tools, the logging configuration | `core:api`, zstd-jni, JLine |
-| `lobby`, `alpha`, `beta` | what is specific to one game | `core:api` to compile, `core:internal` and logback at runtime |
+| `lobby`, `alpha`, `beta`, `sandbox` | what is specific to one game (or, for `sandbox`, to testing by hand) | `core:api` to compile, `core:internal` and logback at runtime |
 | `proxy-plugin` | the proxy side (nothing yet) | Velocity api |
 
 **The one rule: a server compiles against `core:api` only.** It cannot import a class of `core:internal`,

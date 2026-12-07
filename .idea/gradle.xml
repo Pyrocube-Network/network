@@ -19,14 +19,15 @@
         <option name="modules">
           <set>
             <option value="$PROJECT_DIR$" />
+            <option value="$PROJECT_DIR$/alpha" />
+            <option value="$PROJECT_DIR$/beta" />
             <option value="$PROJECT_DIR$/buildSrc" />
             <option value="$PROJECT_DIR$/core" />
             <option value="$PROJECT_DIR$/core/api" />
             <option value="$PROJECT_DIR$/core/internal" />
             <option value="$PROJECT_DIR$/lobby" />
-            <option value="$PROJECT_DIR$/beta" />
             <option value="$PROJECT_DIR$/proxy-plugin" />
-            <option value="$PROJECT_DIR$/alpha" />
+            <option value="$PROJECT_DIR$/sandbox" />
           </set>
         </option>
         <option name="myGradleHome" value="/usr/share/java/gradle" />

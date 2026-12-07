@@ -2,9 +2,9 @@
 
 **Status:** Draft, 2026-12-07. **Depends on:** [Registry](../registry/README.md),
 [Storage](../storage/README.md) (inventories), [Mechanics](../mechanics/README.md) (abilities),
-[Stats and combat](../stats/README.md) (the list of stats and what they do). **Code:** `core:api`,
-package `net.pyrocube.core.api.item` (not written yet). Item definitions go in the game server
-modules, as Java or as data files.
+[Capabilities](../capabilities/README.md) (stored resources). **Code:** `core:api`, package
+`net.pyrocube.core.api.item` (not written yet). Item definitions go in the game server modules, as
+Java or as data files.
 
 ## 1. Purpose
 
@@ -16,7 +16,7 @@ them, and designers rebalance them after they have been handed out.
 
 This design says what a custom item is, how it is defined (in Java or in data files), how the server
 recognises it, how it is drawn (name, lore, model), what it carries (rarity, stats, modifiers,
-abilities, energy), how it is saved, how the web API shows it, and what keeps players from forging
+abilities, stored resources), how it is saved, how the web API shows it, and what keeps players from forging
 it.
 
 The core (§4 to §19) is what every game with custom items uses. The parts after it (sets,
@@ -29,7 +29,7 @@ with its own numbers; nothing in them names a game.
 |---|---|
 | I1 | An item is recognised from data only the server writes, never from its name, lore, material or model. |
 | I2 | A change to a definition (name, lore, stats, abilities, look) reaches every copy that already exists, with no migration. |
-| I3 | An item with per-copy state (modifiers, upgrade level, stored energy, a random roll) keeps it. |
+| I3 | An item with per-copy state (modifiers, upgrade level, stored resources, a random roll) keeps it. |
 | I4 | Identical stackable items stack; unique items never do. |
 | I5 | An item whose definition is missing (removed, from another game, from a newer version during a rolling deploy) is kept unchanged, never destroyed. |
 | I6 | A client cannot create or change a custom item, apart from the creative-mode case handled in §19. |
@@ -49,7 +49,7 @@ with its own numbers; nothing in them names a game.
 | Building and hosting the resource pack | [resource pack pipeline](../resource-pack/README.md) |
 | Stations, NPCs and menus that apply modifiers | [menus](../menus/README.md), [NPCs](../npcs/README.md), [economy](../economy/README.md). They use `Items.create` with new data (§14.3). |
 | Crafting, recipes, loot tables, shops | their own designs. They create items through `Items.create`. |
-| Machines and cables that charge items | [custom blocks and machines](../blocks/README.md), with the energy contract of §11 |
+| Machines and cables that charge items | [custom blocks and machines](../blocks/README.md), through the resource storage of [capabilities](../capabilities/README.md) (§11) |
 | Lore that differs per player ("requires level 10" in red for one player only) | later, if needed (§30) |
 
 ## 4. The core rule
@@ -67,7 +67,7 @@ ItemStack
  └─ custom_data           ┘
      ├─ pyrocube:id    "pyrocube:flame_sword"   what it is: the only thing that says so (I1)
      ├─ pyrocube:uuid  only on unique items     this copy (§15)
-     └─ its own state                           modifiers, level, energy, rolls (I3)
+     └─ its own state                           modifiers, level, stored resources, rolls (I3)
 ```
 
 Two things follow from it.
@@ -113,12 +113,12 @@ Minestom's `ItemStack.CODEC` writes it):
 | material (`id`) | definition | Most client behaviour now comes from components. Choose the material for what the client still bases on it (§16). |
 | `item_model` | definition | The model from the resource pack. Any material can show any model (§16). |
 | `item_name` | definition and state | The name, coloured by rarity, with the prefix of a prefix modifier. Not `custom_name`: `item_name` is not shown in italics and is not what an anvil rename changes. |
-| `lore` | definition and state | Generated (§12): stats, enchantments, abilities, energy, rarity line. |
-| `max_stack_size` | definition | 1 for unique items and items with energy, the definition's stack size otherwise. |
+| `lore` | definition and state | Generated (§12): stats, enchantments, abilities, stored resources, rarity line. |
+| `max_stack_size` | definition | 1 for unique items and items with storage, the definition's stack size otherwise. |
 | `enchantment_glint_override` | definition and state | On when the copy has an enchantment, or the definition asks for it. |
 | `attribute_modifiers` | always empty | Our stats are not vanilla attributes (§8). The vanilla attack damage of the base material would otherwise show and mislead. |
 | `tooltip_display` | definition | Hides what vanilla would add to the tooltip (attribute modifiers, unbreakable, vanilla enchantments). |
-| `damage`, `max_damage` | drawn from state | Minestom has no vanilla durability. The durability bar shows stored energy (§11), or durability if a design adds it, both kept in `custom_data`. |
+| `damage`, `max_damage` | drawn from state | Minestom has no vanilla durability. The durability bar shows one tank of stored resources (§11), or durability if a design adds it, both kept in `custom_data`. |
 | `consumable`, `equippable`, `use_cooldown`, `tool`, `weapon`, ... | definition | How the vanilla client treats the item (eating, armour slots, the cooldown overlay). |
 | `custom_data` | the stack | The only component kept by a refresh, with the count. |
 | `custom_name` | not used | Players cannot rename custom items in this version (Minestom has no anvil). If renaming is added, the name must be stored in `custom_data`. |
@@ -136,7 +136,7 @@ Minestom's `ItemStack.CODEC` writes it):
 | `level` | int | upgradable items | §9 |
 | `sockets` | list of string (modifier id or empty) | items with sockets | §9 |
 | `rarity_up` | byte (boolean) | upgraded items | §9 |
-| `energy` | long | items with energy | §11 |
+| `storage` | compound: tank name → `{type, amount}` | items with stored resources | §11 |
 | any other plain name | any | per definition | State specific to one Java definition (a random roll, a counter). |
 
 The item's own keys have no namespace, so they never collide with the reserved `pyrocube:` keys.
@@ -161,8 +161,8 @@ public interface CustomItem extends Keyed {
     /** The abilities of a copy: its own and those its modifiers add (§10). */
     default List<Ability> abilities(CustomData data) { return List.of(); }
 
-    /** The energy storage of a copy, or null (§11). */
-    default EnergySpec energy(CustomData data) { return null; }
+    /** The tanks of a copy, by name; none for most items (§11). */
+    default Map<String, Tank> storage(CustomData data) { return Map.of(); }
 }
 ```
 
@@ -180,13 +180,14 @@ Writing `render` by hand for every item would repeat the same lore layout thousa
 | `id` | key | required | The registry id. |
 | `name` | text | required | The name without colour: the rarity gives the colour. |
 | `material` | material | required | The base material (§16). |
-| `model` | key | the id | The `item_model`. |
+| `model` | key | the id's path in the game's namespace (`alpha:flame_sword`); the id itself for shared content | The `item_model` ([resource pack §4.1](../resource-pack/README.md#41-sources)). |
 | `rarity` | rarity | required | §7 |
 | `category` | category | required | §7 |
 | `description` | list of text | none | Lines of lore under the stats, already wrapped. |
 | `stats` | map stat → number | none | The base stats (§8). |
 | `abilities` | list of abilities | none | §10 |
-| `energy` | `{capacity, max_input, max_output}` | none | §11 |
+| `storage` | tanks by name: `{accepts, capacity, max_input, max_output}` | none | §11 |
+| `bar` | tank name | the only tank | The tank the durability bar shows (§11). |
 | `upgrades` | `{max, per_level: map stat → number}` | none | How many levels the item can get and what each adds (§9). |
 | `sockets` | list of socket types | none | Gem slots (§9). |
 | `set` | key | none | The armour set it belongs to (§10). |
@@ -392,7 +393,7 @@ costs:
 | `trigger` | What starts it: `right_click`, `sneak_right_click`, `left_click`, `sneak_left_click`, `hit`, `kill`, `damaged`, `held` (every few ticks while held), `worn` (while worn), `full_set`. See [mechanics §4.3](../mechanics/README.md#43-triggers). |
 | `mechanic` | The id of the mechanic it runs: `pyrocube:teleport_forward`. |
 | `params` | The mechanic's parameters, checked against its codec when the server starts. |
-| `mana`, `energy` | What one use costs: mana from the player (stats system), energy from the item itself (§11). |
+| `mana`, `resources` | What one use costs: mana from the player (stats system), and amounts of resources by type from the item itself (`{"pyrocube:energy": 500}`, §11). |
 | `cooldown`, `cooldown_group` | Time before it can be used again, per player. Items can share a group so their abilities share a cooldown. |
 | `description` | Lines of lore under the ability's name. |
 
@@ -401,43 +402,40 @@ for armour, the `full_set` abilities once every piece of the same `set` is worn.
 the ability for a trigger, checking the cooldown and the cost, the cancellable event, the mechanic) is
 the [mechanics pipeline](../mechanics/README.md#45-the-pipeline). Items only declare them.
 
-## 11. Energy storage
+## 11. Stored resources
 
-Some items store energy and spend it: a drill that mines faster while charged, a jetpack, a battery
-that charges other items, a helmet that charges itself in the sun.
+Some items hold resources and spend them: a drill that mines faster while charged, a jetpack, a
+battery that charges other items, a helmet that charges itself in the sun, a cell of molten metal, a
+wand filled with an essence. Which resources exist is content of each game
+([capabilities §4.6](../capabilities/README.md#46-resource-types)); items only hold them.
 
 | | |
 |---|---|
-| **Unit** | Energy, a whole number (`long`), shown with ⚡. |
-| **Specification** (definition) | `capacity` (maximum stored), `max_input` and `max_output` (the most one transfer can move). Upgrade levels can raise the capacity. |
-| **State** (copy) | `energy` in `custom_data`: what it holds now. |
-| **Spent by** | abilities with an `energy` cost (§10), and mechanics that drain over time (`worn`, `held` triggers). |
-| **Charged by** | battery items, machines ([blocks §4.7](../blocks/README.md#47-energy-networks)), mechanics (a solar helmet). |
+| **Specification** (definition) | `storage`: named tanks, each with what it accepts (a resource type or a tag), `capacity`, `max_input` and `max_output` ([capabilities §4.8](../capabilities/README.md#48-tanks-the-storage-of-every-definition)). Upgrade levels can raise capacities. |
+| **State** (copy) | `storage` in `custom_data`: tank name → type and amount, what it holds now. |
+| **Spent by** | abilities with a `resources` cost (§10), and mechanics that drain over time (`worn`, `held` triggers). |
+| **Filled by** | battery items, machines ([blocks §4.7](../blocks/README.md#47-resource-networks)), mechanics (a solar helmet). |
 
-**The contract** is shared with machines, so a machine can charge an item and a battery item can feed
-a machine:
+**The contract** is the capability `Capabilities.RESOURCES` ([capabilities §4.7](../capabilities/README.md#47-resourcestorage-the-standard-capability)), the same on items, machines
+and entities, so a machine can charge an item and a battery item can feed a machine. The items system
+registers its provider for every definition with a `storage`. Item stacks are immutable, so the
+storage of an item is found where the item lies, and puts the changed stack back there
+([capabilities §4.5](../capabilities/README.md#45-items-itemaccess)):
 
 ```java
-/** Something that stores energy: an item copy, a machine block. */
-public interface EnergyStorage {
-    long stored();
-    long capacity();
-    long insert(long amount, boolean simulate);   // returns how much it accepted
-    long extract(long amount, boolean simulate);  // returns how much it gave
-}
+ResourceStorage drill = Capabilities.RESOURCES.item(ItemAccess.hand(player, PlayerHand.MAIN));
+long taken = drill.extract(energy, 50, false);   // the stack in the hand now holds 50 less
 ```
 
-Item stacks are immutable, so for items the functions take a stack and return the new one with the
-amount moved: `Energy.insert(stack, amount)` returns `(stack, moved)`. The caller puts the new stack
-back in its slot.
+**Display:** a lore line per tank (`Energy: 12,000 / 50,000 ⚡`,
+[capabilities §4.9](../capabilities/README.md#49-display)) and the durability bar, which shows the tank named
+by the definition's `bar` (the only tank by default; no bar when there are several and none is
+named). `max_damage` is a fixed 1000 and `damage` is `1000 − 1000 × stored ÷ capacity`, so the bar is
+full when the tank is, and the client colours it from green to red. Vanilla does not let a damageable
+item stack, so items with storage have a `max_stack_size` of 1.
 
-**Display:** a lore line (`Energy: 12,000 / 50,000 ⚡`) and the durability bar. `max_damage` is a
-fixed 1000 and `damage` is `1000 − 1000 × stored ÷ capacity`, so the bar is full when the item is
-charged, and the client colours it from green to red. Vanilla does not let a damageable item stack,
-so items with energy have a `max_stack_size` of 1.
-
-**Energy never stacks:** two copies with different charges must not merge, and two that happened to
-have the same charge would split their energy wrongly when merged. Items with energy are not
+**Stored resources never stack:** two copies with different contents must not merge, and two that
+happened to hold the same amounts would split them wrongly when merged. Items with storage are not
 stackable, whether or not they are unique.
 
 ## 12. Lore
@@ -458,7 +456,7 @@ Teleports you 8 blocks ahead.
 Mana Cost: 50
 Cooldown: 2s
                                          
-Energy: 12,000 / 50,000 ⚡                energy, if any
+Energy: 12,000 / 50,000 ⚡                stored resources, a line per tank, if any
                                          
 Upgrade level 2 / 5                      upgrades, if any
 Soulbound                                flags that matter to the player
@@ -509,8 +507,7 @@ An item is **never** recognised by its display name, lore, material, `item_model
 
 1. adds `pyrocube:id` to `state`;
 2. adds a fresh `pyrocube:uuid` if `kind.unique()` and the state has none;
-3. for an item with energy and no `energy` key, starts it empty;
-4. calls `kind.render(data)`, sets the count to 1 and sets `custom_data` to the data, last, so `render`
+3. calls `kind.render(data)`, sets the count to 1 and sets `custom_data` to the data, last, so `render`
    cannot drop or change it.
 
 Every custom item comes from `Items.create`: commands, shops, loot, quest rewards, crafting. A stack
@@ -544,8 +541,9 @@ CustomData data = held.get(DataComponents.CUSTOM_DATA).withTag(LEVEL, level + 1)
 player.setItemInHand(hand, Items.create(kind, data).withAmount(held.amount()));
 ```
 
-`create` keeps the id and the uuid already in the data. Modifiers, energy and upgrades are changed
-through their own functions (`Modifiers.apply`, `Energy.insert`), which do this and check the rules.
+`create` keeps the id and the uuid already in the data. Modifiers, stored resources and upgrades are
+changed through their own functions (`Modifiers.apply`, the item's `ResourceStorage`), which do this
+and check the rules.
 
 ### 14.4 Changing the layout of the state
 
@@ -576,7 +574,7 @@ So:
 |---|---|---|---|
 | **Stackable** (`unique` false) | `pyrocube:id` and state every copy shares | yes, up to `stack_size` | materials, consumables, tokens |
 | **Unique** (`unique` true) | `pyrocube:id`, `pyrocube:uuid`, per-copy state | never | weapons, tools, armour, accessories |
-| **With energy** | as unique or stackable, plus `energy` | never (`max_stack_size` 1, §11) | drills, batteries |
+| **With storage** | as unique or stackable, plus `storage` | never (`max_stack_size` 1, §11) | drills, batteries, fluid cells |
 
 * **Every unique item has a uuid from the day it is created.** It prevents stacking, and lets
   duplicated copies be found: the storage indexes the uuids of every member's items
@@ -592,8 +590,9 @@ So:
 
 ## 16. Look: models and the resource pack
 
-* **`item_model`** (Minecraft 1.21.4 and later) lets any item use any model. `pyrocube:flame_sword`
-  refers to `assets/pyrocube/items/flame_sword.json` in the resource pack. Model ids follow item ids,
+* **`item_model`** (Minecraft 1.21.4 and later) lets any item use any model. Beta's
+  `pyrocube:flame_sword` refers to `assets/beta/items/flame_sword.json` in the resource pack: the
+  game's namespace, because ids are unique only within a game and the pack is one. Model ids follow item ids,
   so the model of an item is easy to find, and the [pack pipeline](../resource-pack/README.md) can list every model the
   registries need.
 * **Not `custom_model_data` numbers.** They need a table of numbers, and override files for every
@@ -629,8 +628,9 @@ the player to every instance of the game.
   A dropped item is lost when its chunk unloads or the server stops, unless an item entity codec is
   added.
 * **Between games:** profiles belong to one game, so an item of one game never appears in another
-  unless a system moves it on purpose. Ids are unique network-wide, so if that happens it still means
-  the right thing.
+  unless a system moves it on purpose. Ids are unique only within a game
+  ([registry §4.4](../registry/README.md#44-ids)): the same id can be another item in another game, so a system that moves
+  items between games converts them to the target game's ids; it never copies a stack as it is.
 * **Rolling deploys:** an instance still running older content sees a new item's id as unknown and
   keeps the stack unchanged; once it runs the new content, the item works.
 
@@ -638,12 +638,12 @@ the player to every instance of the game.
 
 * **Definitions** are published to the `resources` collection by the registry
   ([registry §4.7](../registry/README.md#47-publishing-for-the-web-api)), and served at
-  `/v1/resources/items` ([web API §6](../web-api/README.md#6-endpoints)). The public form of a
+  `/v1/resources/{game}/items` ([web API §6](../web-api/README.md#6-endpoints)). The public form of a
   `StandardItem` has: id, name (plain text and text component), material, model, rarity, category,
   description, base stats, abilities (name, trigger, description, mechanic id and parameters, costs,
-  cooldown), energy capacity, upgrades, sockets, set, flags. A `CustomItem` written by hand publishes
+  cooldown), tanks, upgrades, sockets, set, flags. A `CustomItem` written by hand publishes
   its id, its name and whatever its own encoder adds.
-* **Modifiers** are published the same way, at `/v1/resources/modifiers`.
+* **Modifiers** are published the same way, at `/v1/resources/{game}/modifiers`.
 * **Inventories** are part of a profile in the web API, in the format community tools for Minecraft
   data already read: base64 of the gzipped NBT ([web API §6](../web-api/README.md#6-endpoints)).
   They are shown only if the player allows the `inventory` category.
@@ -654,16 +654,16 @@ the player to every instance of the game.
   on the server, so a client cannot put a stack it does not have into its inventory.
 * **Creative mode is the exception.** A creative client sends whole stacks
   (`CreativeInventoryActionEvent`) and the server accepts them, so a creative player could forge a
-  `pyrocube:id`, modifiers, energy, anything. `Items.listen` cancels every creative action whose stack
+  `pyrocube:id`, modifiers, stored resources, anything. `Items.listen` cancels every creative action whose stack
   carries `pyrocube:id`. Staff get custom items through a give command. Staff with the
   node `pyrocube.creative.custom_items` ([permissions](../permissions/README.md)) are exempted.
 * **`custom_data` is visible to the client.** The whole component is sent to the player, and can be
   read with advanced tooltips, a mod, or the web API. Nothing secret goes in it: hidden roll quality,
   loot seeds and anything players should not know stay on the server.
-* **Abilities are checked on the server**: cooldowns, mana and energy are server state
+* **Abilities are checked on the server**: cooldowns, mana and stored resources are server state
   ([mechanics §4.6](../mechanics/README.md#46-cooldowns)). The client's cooldown overlay is only a
   display.
-* **State changes go through checked functions** (`Modifiers.apply`, `Energy.insert`, `Items.create`),
+* **State changes go through checked functions** (`Modifiers.apply`, `ResourceStorage`, `Items.create`),
   never by writing `custom_data` keys directly.
 * **The id is the only thing that makes an item custom.** A vanilla stack renamed to "Flame Sword" is
   a vanilla stack.
@@ -802,7 +802,7 @@ Each **unique** copy records where it came from, for support and for duplicate i
 | What | Module | Package |
 |---|---|---|
 | `CustomItem`, `StandardItem`, `Items` (ID, REGISTRY, create, refresh, kind, listen, loadContent) | `core:api` | `net.pyrocube.core.api.item` |
-| `Rarity`, `Category`, `ItemStats`, `Modifier`, `Modifiers`, `EnergyStorage`, `Energy` | `core:api` | `net.pyrocube.core.api.item` |
+| `Rarity`, `Category`, `ItemStats`, `Modifier`, `Modifiers`, the `RESOURCES` provider of items | `core:api` | `net.pyrocube.core.api.item` |
 | The inventory section and the container codec | `core:api` | `net.pyrocube.core.api.item` |
 | The call to `Items.listen`, and the freeze and validation of the registries | `core:api` | `PyroServer.start()` |
 | Item and modifier definitions | `lobby`, `alpha`, `beta` | `src/main/resources/content/items/`, `content/modifiers/`, and Java in `net.pyrocube.<server>.item` |
@@ -835,7 +835,7 @@ storage system's.
 | Q4 | How are creative-mode staff trusted? | no creative action may carry a custom item, except for staff with `pyrocube.creative.custom_items` |
 | Q5 | What happens to duplicated items once they are found? | detection only (§15); the economy design decides |
 | Q6 | The list of stats and where accessories count | the stats and combat design |
-| Q7 | Do items have durability that wears out, apart from energy? | no |
+| Q7 | Do items have durability that wears out, apart from stored resources? | no |
 
 ## 31. Testing plan
 
@@ -850,15 +850,15 @@ Unit tests in `core:api`, with test definitions registered under ids no other te
 * `render` cannot drop the id: a definition whose `render` sets its own `custom_data` still produces a
   stack with the right id and state.
 * Two stackable copies created from the same state are `isSimilar`; two unique copies are not, and
-  their uuids differ. Items with energy have `max_stack_size` 1.
+  their uuids differ. Items with storage have `max_stack_size` 1.
 * `ItemStats.of` adds base, prefix (by rarity), enchantments, upgrades and gems, and the lore shows
   the same numbers.
 * The lore of a reference item matches a stored expected text (a golden file), so layout changes are
   deliberate.
 * `Modifiers.apply` refuses a wrong category, a level above the maximum, a conflict and
   `no_modifiers` items.
-* `Energy.insert` and `extract` never go below 0 or above the capacity, respect `max_input` and
-  `max_output`, and the durability bar matches the charge.
+* The storage of an item passes the shared storage test ([capabilities §8](../capabilities/README.md#8-testing-plan))
+  through `ItemAccess`, and the durability bar matches the tank named by `bar`.
 * Data files: a valid file registers its items; a file with errors reports each with its file and
   path; a reference to an unknown mechanic or stat stops the start in validation.
 * `kind` of a vanilla stack, and of stacks whose `pyrocube:id` is `""`, `"Not A Key!"` or an unknown
