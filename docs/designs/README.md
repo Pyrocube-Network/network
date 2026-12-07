@@ -87,14 +87,16 @@ discussed, *Accepted* when it is agreed and can be built, *Implemented* when the
 
 ### Suggested build order
 
-Each step needs only the steps before it, and ends with something playable or testable:
+Each step needs only the steps before it, and ends with something playable or testable. The
+[Implementation plan](implementation-plan/README.md) details each step: the part of each system it builds first, what stands in
+for a part that comes later, and what waits until a game needs it.
 
-1. **Registry, storage, servers** (with the proxy plugin), **permissions**: players join, move between
+1. **Registry, storage, messaging, servers** (with the proxy plugin): players join, move between
    instances, keep their data.
-2. **Messaging, commands, HUD, menus, placeholders, holograms**: the plumbing every visible feature uses.
+2. **Permissions, commands, menus, HUD**: the plumbing every visible feature uses.
 3. **Items, capabilities, stats, mechanics, regions**: holding, fighting with and using custom items in safe areas.
-4. **Mobs and loot, blocks, resource pack**: something to fight and mine, and how it all looks.
-5. **Skills, recipes, quests, NPCs**: progression.
+4. **Resource pack, blocks, machine recipes, mobs and loot**: something to fight and mine, and how it all looks.
+5. **Placeholders, holograms, quests, skills, crafting, NPCs**: progression.
 6. **Economy, social, islands**: trading and owned worlds, the loop of Project Alpha.
 7. **Moderation, web API**: before opening to the public.
 
