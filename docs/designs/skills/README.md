@@ -138,7 +138,8 @@ Member section `pyrocube:unlocks` (API category `skills`): a sorted list of keys
   profile, value }], at }`.
 * Menus and the web API read `leaderboards` (K5); nobody queries `members` for a ranking on demand.
 * Skills add the hologram list type `pyrocube:leaderboard` (parameter `board`, shared, refreshed
-  every minute) and the placeholder `{leaderboard_rank:<board>}`, so a game puts a paginated
+  every minute) and the placeholders `{skill:<skill>}` and `{leaderboard_rank:<board>}`
+  ([placeholders §4.8](../placeholders/README.md#48-the-first-placeholders)), so a game puts a paginated
   leaderboard on a wall with a content file ([holograms §4.6](../holograms/README.md#46-lists-and-pages)).
 * Players who hide the `skills` category from the API are left out of public leaderboards, and shown
   only to themselves in game.

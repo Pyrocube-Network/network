@@ -3,8 +3,9 @@
 **Status:** Draft, 2026-12-07. **Depends on:** [Registry](../registry/README.md),
 [Menus §4.5](../menus/README.md#45-dialogs) (dialog screens), [Quests](../quests/README.md)
 (conditions, rewards, talk and deliver objectives), [Economy](../economy/README.md) (shops),
-[HUD](../hud/README.md) (tab list), [Holograms](../holograms/README.md) (names, placeholders).
-**Code:** `core:api`, package `net.pyrocube.core.api.npc` (not written yet).
+[HUD](../hud/README.md) (tab list), [Holograms](../holograms/README.md) (names),
+[Placeholders](../placeholders/README.md). **Code:** `core:api`, package `net.pyrocube.core.api.npc`
+(not written yet).
 
 ## 1. Purpose
 
@@ -114,11 +115,11 @@ Dialogues are content in the `dialogues` registry:
 
 ### 4.5 Placeholders
 
-Dialogue lines and NPC names can include values of the player (`{player}`, `{skill:pyrocube:mining}`,
-`{reputation:pyrocube:villagers}`), with the placeholders of
-[holograms §4.4](../holograms/README.md#44-placeholders), where they are defined with the rest of the text
-shown in the world. Lines can also be **conditional** (`"if": [...]` on a line), so an NPC greets a
-returning player differently. Factions register the `{reputation:...}` placeholder (§4.8).
+Dialogue lines and NPC names can include values of the player (`{name}`, `{skill:pyrocube:mining}`,
+`{reputation:pyrocube:villagers}`), with the [placeholder system](../placeholders/README.md). Dialogues give
+the context value `npc` (`{npc.name}`). Lines can also be **conditional** (`"if": [...]` on a line),
+so an NPC greets a returning player differently. Factions register the `{reputation:...}`
+placeholder (§4.8).
 
 ### 4.6 Travelling merchants
 

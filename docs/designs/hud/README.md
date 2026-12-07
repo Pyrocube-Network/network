@@ -188,7 +188,7 @@ A player chooses what the HUD shows, in a settings menu, saved in the account se
 | damage indicators: all, mine, none ([stats §4.8](../stats/README.md#48-display)) | mine |
 | toasts per kind | on |
 | other players' particles: all, reduced, none ([mechanics §4.16](../mechanics/README.md#416-visuals)) | all |
-| compact numbers (`1.2M` instead of `1,200,000`) | on |
+| compact numbers (`1.2M` instead of `1,200,000`), also the default number format of placeholders ([placeholders §4.4](../placeholders/README.md#44-formats)) | on |
 
 Settings are account-wide, so they follow the player to every game.
 

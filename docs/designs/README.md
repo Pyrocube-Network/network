@@ -46,6 +46,7 @@ Grouped by layer. A system depends only on those above it or beside it, never on
 | [Stats and combat](stats/README.md) | Draft | The stats (health, defense, strength, crit, mana, ...), where they come from, the damage formula, mana, kills and assists. Vanilla combat does not exist in Minestom. |
 | [HUD](hud/README.md) | Draft | One owner for the action bar, sidebar, tab list, boss bars and titles, which every system writes through. |
 | [Menus](menus/README.md) | Draft | Chest menus from layout strings, buttons, safe input slots, live refresh, and dialog screens with one-time answers. |
+| [Placeholders](placeholders/README.md) | Draft | Values of a player in any text from content (`{skill:pyrocube:mining}`): typed, formatted one way, checked at start, inserted as plain text, with signals so text is drawn again only when a value changes. |
 | [Holograms](holograms/README.md) | Draft | Text, items and blocks shown in the world with display entities: per-player content, paginated lists, clicks and hover that run actions; the placeholders shared with NPCs. |
 | [Regions](regions/README.md) | Draft | Areas of a world with flags (PvP, building, abilities, entry, regenerating blocks), enter and leave events. |
 | [Social](social/README.md) | Draft | Chat channels and filtering, private messages, friends, parties, invitations to shared profiles, privacy and ignoring. |
@@ -89,7 +90,7 @@ Each step needs only the steps before it, and ends with something playable or te
 
 1. **Registry, storage, servers** (with the proxy plugin), **permissions**: players join, move between
    instances, keep their data.
-2. **Messaging, HUD, menus, holograms**: the plumbing every visible feature uses.
+2. **Messaging, HUD, menus, placeholders, holograms**: the plumbing every visible feature uses.
 3. **Items, capabilities, stats, mechanics, regions**: holding, fighting with and using custom items in safe areas.
 4. **Mobs and loot, blocks, resource pack**: something to fight and mine, and how it all looks.
 5. **Skills, recipes, quests, NPCs**: progression.

@@ -131,7 +131,8 @@ Information menus (an NPC's "about", a warp list, a help page) do not need Java.
     "x": "pyrocube:close" } }
 ```
 
-* Buttons show items (drawn by the item system when they name a custom item), and run **actions**:
+* Buttons show items (drawn by the item system when they name a custom item), with names and lore
+  that can use [placeholders](../placeholders/README.md), and run **actions**:
   open a menu, run a command as the player, open a shop, warp, start a dialogue. Actions are
   registered types, like quest rewards, shared with holograms and dialogues
   ([holograms §4.7](../holograms/README.md#47-clicks)).

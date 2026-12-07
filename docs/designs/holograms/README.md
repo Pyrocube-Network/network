@@ -2,12 +2,12 @@
 
 **Status:** Draft, 2026-12-07. **Depends on:** [Registry](../registry/README.md) (the `holograms`
 and `hologram_lists` registries), [Menus §4.8](../menus/README.md#48-data-driven-menus) (actions)
-and [§4.6](../menus/README.md#46-click-spam) (click rates), [Quests](../quests/README.md)
+and [§4.6](../menus/README.md#46-click-spam) (click rates),
+[Placeholders](../placeholders/README.md) (per-player values), [Quests](../quests/README.md)
 (conditions), [Resource pack](../resource-pack/README.md) (fonts, glyph widths). **Code:**
 `core:api`, package `net.pyrocube.core.api.hologram` (not written yet). **Used by:**
-[NPCs](../npcs/README.md) (names, dialogue lines with placeholders), [skills](../skills/README.md)
-(leaderboard boards), and any system that shows something in the world: machine status, popups,
-boards of a hub.
+[NPCs](../npcs/README.md) (names), [skills](../skills/README.md) (leaderboard boards), and any
+system that shows something in the world: machine status, popups, boards of a hub.
 
 ## 1. Purpose
 
@@ -93,12 +93,12 @@ for the elements that can be clicked:
         { "type": "pyrocube:skill_level", "skill": "pyrocube:mining", "min": 1 } ] },
     { "name": "top", "list": { "type": "pyrocube:leaderboard", "board": "pyrocube:mining" },
       "rows": 10,
-      "entry": { "text": {"text": "{rank}. {name}  {value}"} },
+      "entry": { "text": {"text": "{entry.rank}. {entry.name}  {entry.value}"} },
       "on_click": { "type": "pyrocube:view_profile", "player": "{entry.player}" },
       "hover": { "background": "#40ffffff" } },
     { "row": [
         { "text": {"text": "◀"}, "on_click": { "type": "pyrocube:page", "list": "top", "move": -1 } },
-        { "text": {"text": "{page:top} / {pages:top}"} },
+        { "text": {"text": "{top.page} / {top.pages}"} },
         { "text": {"text": "▶"}, "on_click": { "type": "pyrocube:page", "list": "top", "move": 1 } } ] }
   ]
 } ]
@@ -109,8 +109,8 @@ for the elements that can be clicked:
   PUMP does not see them, so moving one is editing its file, as with NPCs
   ([NPCs §4.1](../npcs/README.md#41-npc-definitions)).
 * References are validated at start ([registry §4.6](../registry/README.md#46-validation)): actions and their
-  parameters, condition types, list types, the elements a `page` action names, layouts that need a
-  fixed facing (§4.3).
+  parameters, condition types, list types, the elements a `page` action names, the templates of its
+  texts ([placeholders §4.2](../placeholders/README.md#42-templates)), layouts that need a fixed facing (§4.3).
 * `range` is how far players see it (32 blocks by default), and how far per-player work is done for
   them (§4.9).
 
@@ -132,26 +132,18 @@ for the elements that can be clicked:
 
 ### 4.4 Placeholders
 
-Any text of a hologram, a dialogue line or an NPC name can include values of the viewer:
+Any text of a hologram shows values of the viewer with the [placeholder system](../placeholders/README.md):
+`{name}`, `{skill:pyrocube:mining|roman}`. Each text is parsed once into a template, and its
+placeholders decide whether the element is shared or per viewer (§4.5) and when it is drawn again
+(§4.9). Holograms give two kinds of context values
+([placeholders §4.5](../placeholders/README.md#45-subjects-and-context)):
 
-| Placeholder | Value |
-|---|---|
-| `{player}` | the player's name |
-| `{money}`, `{money:pyrocube:gems}`, `{bank:pyrocube:coins}` | the game's main currency held, any currency held, a bank balance ([economy §4.21](../economy/README.md#421-costs-and-payments)) |
-| `{skill:pyrocube:mining}` | a skill level |
-| `{leaderboard_rank:pyrocube:mining}` | the player's rank on a leaderboard ([skills §4.7](../skills/README.md#47-leaderboards)) |
-| `{quest:pyrocube:spider_trouble:kill_spiders}` | an objective's progress ("7/10") |
-| `{reputation:pyrocube:villagers}` | a reputation tier name ([NPCs §4.8](../npcs/README.md#48-reputation)) |
-| `{page:<list>}`, `{pages:<list>}` | the viewer's page of a list of the hologram, and the number of pages (§4.6) |
-| `{entry.<field>}` | a field of the list entry an element shows (§4.6) |
+* `entry`, in a list slot: the fields of the entry it shows, `{entry.name}` (§4.6);
+* each list of the hologram, by its name: `{top.page}` and `{top.pages}`, the viewer's page and the
+  number of pages.
 
-* Placeholders are registered by the systems that own the values
-  (`Placeholders.register(key, (player, argument) -> String)`), so this system names none of them.
-  An unknown placeholder is a validation problem.
-* They are resolved on the tick thread when the text is drawn, and become **plain text**: a value can
-  never inject formatting, click events or another placeholder.
-* A placeholder can be **conditional**: `"if": [...]` on a text, as on dialogue lines, picks another
-  text when the conditions fail.
+A text can be **conditional**: `"if": [...]` on a text, as on dialogue lines, picks another text when
+the conditions fail.
 
 ### 4.5 Per-player content
 
@@ -207,7 +199,7 @@ public record Entry(Map<String, String> fields) {}
   is clamped when the list shrinks (the viewer on page 5 of 4 sees page 4). It is forgotten when they
   leave the range (Q2).
 * The `pyrocube:page` action (`move: -1`, `move: 1`, or `to: 0`) changes a list's page for the
-  clicker. `{page:<list>}` and `{pages:<list>}` show where they are.
+  clicker. `{<list>.page}` and `{<list>.pages}` show where they are (§4.4).
 * **An entry's fields fill the template and the actions:** `{entry.name}` in its text,
   `"player": "{entry.player}"` in its action. A field fills an action **parameter**, which the
   action's codec decodes and checks; it is never pasted into a command line, so an entry cannot run
@@ -264,10 +256,11 @@ item, a coloured text.
   to date when players move between chunks, so the work is found without scanning all players.
 * **When per-player content is resolved again:**
   * when the viewer comes into range, and on page changes and hovers;
-  * when a system says the value changed: `Holograms.refresh(player)` (a quest objective progressed,
-    a purchase changed the purse), which redraws the per-viewer elements of every hologram they see;
-  * on the hologram's `refresh` timer (10 seconds by default), for values that change without
-    anyone saying so. Timers are staggered across holograms so they do not all run in one tick.
+  * when a value it shows changes for the viewer: each viewer in range has a watch on the hologram's
+    per-viewer templates, which runs at the end of the tick in which a value changed, and only the
+    elements using that value are drawn again
+    ([placeholders §4.7](../placeholders/README.md#47-knowing-when-values-change)). Values that change on their
+    own are polled by their placeholder, so holograms have no refresh timer of their own.
 * **A hologram nobody is in range of does no work** (V5): its entities exist, but nothing is
   resolved or sent.
 
@@ -286,9 +279,6 @@ public final class Holograms {
 
     /** A hologram that rides entity and follows it; removed with it. */
     public static Hologram attach(Entity entity, HologramDefinition definition, double height);
-
-    /** Resolves again the per-viewer elements of every hologram player sees (§4.9). */
-    public static void refresh(Player player);
 }
 
 public interface Hologram {
@@ -330,7 +320,7 @@ and **write its content file**, formatted for review.
 
 | What | Module | Package |
 |---|---|---|
-| `Holograms`, `Hologram`, `HologramDefinition`, `ListType`, `Placeholders`, the editor | `core:api` | `net.pyrocube.core.api.hologram` |
+| `Holograms`, `Hologram`, `HologramDefinition`, `ListType`, the editor | `core:api` | `net.pyrocube.core.api.hologram` |
 | List types and placeholders of a system | that system | its own package |
 | Holograms of a game | the game's module | `content/holograms/<world>.json` |
 
