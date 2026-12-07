@@ -110,9 +110,10 @@ recomputes; the HUD and the command tree update. Expiries are checked every minu
 
 ### 4.5 Commands
 
-* Every command of every system declares its node; `PyroServer` sets the command's condition to
-  `Permissions.has(sender, node)`. Minestom sends each player only the commands whose condition
-  passes, so tab completion shows only what they may use (P5).
+* Every part of every command has a node, and the [command system](../commands/README.md) makes a part
+  available to a player only if they hold it, besides having a player executor
+  ([commands §4.3](../commands/README.md#43-availability-the-tree-each-sender-sees)). Minestom sends each player
+  only what is available to them, so tab completion shows only what they may use (P5).
 * After a change, the player's command tree is sent again.
 
 ### 4.6 The proxy

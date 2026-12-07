@@ -139,6 +139,7 @@ public final class PyroRegistries {
 | `profile_modes` | `ProfileMode` | [storage §4.8](../storage/README.md#48-profile-modes) | | yes |
 | `regions` | `Region` | [regions](../regions/README.md) | added to the chunk index of its world | no |
 | `npcs`, `dialogues` | `Npc`, `Dialogue` | [NPCs](../npcs/README.md) | | no |
+| `commands` | `Command` | [commands](../commands/README.md) | registers it with Minestom's command manager | no |
 | `placeholders` | `Placeholder<A, V>` | [placeholders](../placeholders/README.md) | | no |
 | `holograms`, `hologram_lists` | `HologramDefinition`, `ListType<P>` | [holograms](../holograms/README.md) | | no |
 | `channels` | `Channel<T>` | [messaging](../messaging/README.md) | | no |
