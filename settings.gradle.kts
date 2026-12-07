@@ -3,6 +3,6 @@ rootProject.name = "pyrocube-network"
 include("core:api")
 include("core:internal")
 include("lobby")
-include("skyblock")
-include("mmorpg")
+include("alpha")
+include("beta")
 include("proxy-plugin")

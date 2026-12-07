@@ -5,14 +5,14 @@ The Minecraft network of Pyrocube: a [Velocity](https://papermc.io/software/velo
 
 | Module | What it is |
 |---|---|
-| `lobby`, `skyblock`, `mmorpg` | The game servers. Each is a small class extending `PyroServer` that says what is specific to it. |
+| `lobby`, `alpha`, `beta` | The game servers: the lobby, Project Alpha (skyblock) and Project Beta (MMORPG). A new game gets the next Greek letter (`gamma`, ...). Each is a small class extending `PyroServer` that says what is specific to it. |
 | `proxy-plugin` | The Velocity plugin (no code yet). |
 | `core:api` | What servers compile against, **the only dependency a server imports**: `PyroServer`, `Log` and the [worlds api](docs/api/WORLDS.md). |
 | `core:internal` | What servers get at runtime: the implementation of the api, including the [PUMP world format](docs/pump/README.md) (region storage, the Minestom chunk loader, Anvil conversion, tools, in `net.pyrocube.core.internal.pump`), and the logging configuration. Never imported. |
 
 ```
-lobby / skyblock / mmorpg ──compile──▶ core:api ◀──implements── core:internal
-                          └──runtime──▶ core:internal
+lobby / alpha / beta ──compile──▶ core:api ◀──implements── core:internal
+                     └──runtime──▶ core:internal
 ```
 
 ## Quick start
@@ -29,7 +29,7 @@ the Gradle wrapper.
 ```
 
 `runServer` runs in `run/<module>` (worlds and logs are there; `./gradlew cleanNetworkRuntime` deletes them)
-and listens on 25565 (`lobby`), 25566 (`skyblock`) and 25567 (`mmorpg`). The jars of `buildNetwork` run on
+and listens on 25565 (`lobby`), 25566 (`alpha`) and 25567 (`beta`). The jars of `buildNetwork` run on
 their own:
 
 ```

@@ -10,7 +10,7 @@ Gradle with the wrapper (`./gradlew`), Kotlin DSL, a version catalog and three c
 |---|---|---|
 | `core:api` | `network.java-common` | `api`: Minestom, slf4j |
 | `core:internal` | `network.java-common` | `api`: `core:api`; `implementation`: zstd-jni, jline |
-| `lobby`, `skyblock`, `mmorpg` | `network.minestom-server` | `compileOnly`: `core:api`; `runtimeOnly`: `core:internal`, logback; `implementation`: Minestom |
+| `lobby`, `alpha`, `beta` | `network.minestom-server` | `compileOnly`: `core:api`; `runtimeOnly`: `core:internal`, logback; `implementation`: Minestom |
 | `proxy-plugin` | `network.velocity-plugin` | `compileOnly`: Velocity api, `core:api` |
 
 The rule that matters: **a server compiles against `core:api` only.** `core:internal` (with the PUMP

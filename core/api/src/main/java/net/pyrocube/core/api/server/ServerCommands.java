@@ -1,5 +1,11 @@
 package net.pyrocube.core.api.server;
 
+import java.time.Duration;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.stream.Collectors;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.flattener.ComponentFlattener;
 import net.minestom.server.MinecraftServer;
@@ -16,19 +22,9 @@ import net.pyrocube.core.api.console.ConsoleHost.Candidate;
 import net.pyrocube.core.api.console.ConsoleHost.Completion;
 import net.pyrocube.core.api.world.World;
 
-import java.time.Duration;
-import java.util.Collection;
-import java.util.Comparator;
-import java.util.List;
-import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
-
-/**
- * The commands every server has in its console, and what the console completes them with.
- */
+/** The commands every server has in its console, and what the console completes them with. */
 final class ServerCommands {
-    private ServerCommands() {
-    }
+    private ServerCommands() {}
 
     static void register(CommandManager commands, Server server) {
         commands.register(
@@ -37,6 +33,7 @@ final class ServerCommands {
                 list(),
                 status(server),
                 saveAll(server),
+                say(),
                 kick());
     }
 
@@ -91,12 +88,12 @@ final class ServerCommands {
                     players.size()
                             + " player(s) online"
                             + (players.isEmpty()
-                            ? ""
-                            : ": "
-                            + players.stream()
-                            .map(Player::getUsername)
-                            .sorted()
-                            .collect(Collectors.joining(", "))));
+                                    ? ""
+                                    : ": "
+                                            + players.stream()
+                                                    .map(Player::getUsername)
+                                                    .sorted()
+                                                    .collect(Collectors.joining(", "))));
         });
         return command;
     }
@@ -111,8 +108,8 @@ final class ServerCommands {
                     server.name()
                             + ": up "
                             + String.format(
-                            "%d:%02d:%02d",
-                            up.toHours(), up.toMinutesPart(), up.toSecondsPart())
+                                    "%d:%02d:%02d",
+                                    up.toHours(), up.toMinutesPart(), up.toSecondsPart())
                             + ", "
                             + MinecraftServer.getConnectionManager().getOnlinePlayerCount()
                             + " player(s), "
@@ -144,12 +141,29 @@ final class ServerCommands {
                             sender.sendMessage(
                                     failure == null
                                             ? "Saved "
-                                            + worlds.size()
-                                            + " world(s) in "
-                                            + (System.nanoTime() - began) / 1_000_000
-                                            + " ms"
+                                                    + worlds.size()
+                                                    + " world(s) in "
+                                                    + (System.nanoTime() - began) / 1_000_000
+                                                    + " ms"
                                             : "Saving failed: " + failure));
         });
+        return command;
+    }
+
+    private static ConsoleCommand say() {
+        final ConsoleCommand command = new ConsoleCommand("say", "Sends a message to every player");
+        final Argument<String[]> message = ArgumentType.StringArray("message");
+        command.setDefaultExecutor(
+                (sender, context) -> sender.sendMessage("Usage: say <message...>"));
+        command.addSyntax(
+                (sender, context) -> {
+                    final String text = "[Server] " + String.join(" ", context.get(message));
+                    MinecraftServer.getConnectionManager()
+                            .getOnlinePlayers()
+                            .forEach(p -> p.sendMessage(Component.text(text)));
+                    sender.sendMessage(text);
+                },
+                message);
         return command;
     }
 
@@ -221,9 +235,7 @@ final class ServerCommands {
     // Completion
     // ---------------------------------------------------------------------------------------
 
-    /**
-     * The commands {@code sender} may use, by name.
-     */
+    /** The commands {@code sender} may use, by name. */
     private static List<Command> visible(CommandManager commands, CommandSender sender) {
         return commands.getCommands().stream()
                 .filter(c -> c.getCondition() == null || c.getCondition().canUse(sender, ""))
@@ -248,9 +260,7 @@ final class ServerCommands {
         return text.toString();
     }
 
-    /**
-     * What the commands need to know about the server.
-     */
+    /** What the commands need to know about the server. */
     interface Server {
         String name();
 

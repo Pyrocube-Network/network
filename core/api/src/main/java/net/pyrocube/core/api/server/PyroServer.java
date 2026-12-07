@@ -1,5 +1,10 @@
 package net.pyrocube.core.api.server;
 
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
 import net.minestom.server.Auth;
 import net.minestom.server.MinecraftServer;
 import net.minestom.server.command.CommandSender;
@@ -14,12 +19,6 @@ import net.pyrocube.core.api.world.World;
 import net.pyrocube.core.api.world.WorldConfig;
 import net.pyrocube.core.api.world.Worlds;
 import org.slf4j.Logger;
-
-import java.nio.file.Path;
-import java.time.Duration;
-import java.util.List;
-import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Base of every Minestom server of the network: the initialization they all share, so a server only
@@ -75,22 +74,14 @@ public abstract class PyroServer {
         throw new IllegalStateException("SERVER_PORT must be a port number, got '" + text + "'");
     }
 
-    /**
-     * Server specific setup: instances, events, commands. Runs after Minestom is initialized.
-     */
+    /** Server specific setup: instances, events, commands. Runs after Minestom is initialized. */
     protected abstract void onInitialize();
 
-    /**
-     * Runs after Minecraft server is initialized.
-     */
-    protected void onPostInitialize() {
-    }
+    /** Runs after Minecraft server is initialized. */
+    protected void onPostInitialize() {}
 
-    /**
-     * Called once when the server stops, before Minestom shuts down.
-     */
-    protected void onStop() {
-    }
+    /** Called once when the server stops, before Minestom shuts down. */
+    protected void onStop() {}
 
     /**
      * Opens a world that lives on disk and keeps it saved: it is autosaved while the server runs
@@ -110,16 +101,12 @@ public abstract class PyroServer {
         return openWorld(WorldConfig.of(Path.of(env("WORLD_DIR", "world")), dimension));
     }
 
-    /**
-     * This server's logger.
-     */
+    /** This server's logger. */
     protected final Logger log() {
         return log;
     }
 
-    /**
-     * Initialises Minestom, runs {@link #onInitialize()} and starts listening.
-     */
+    /** Initialises Minestom, runs {@link #onInitialize()} and starts listening. */
     public final void start() {
         final long began = System.nanoTime();
         startedAt = began;
@@ -170,9 +157,7 @@ public abstract class PyroServer {
         }
     }
 
-    /**
-     * What the console of this server runs commands and completes with.
-     */
+    /** What the console of this server runs commands and completes with. */
     ConsoleHost host() {
         return new ConsoleHost() {
             @Override
@@ -199,17 +184,13 @@ public abstract class PyroServer {
         };
     }
 
-    /**
-     * Stops the process, and with it, through the shutdown hook, this server.
-     */
+    /** Stops the process, and with it, through the shutdown hook, this server. */
     private void requestStop() {
         log.info("Stop requested from the console");
         System.exit(0);
     }
 
-    /**
-     * Stops the server. Safe to call more than once, only the first call does anything.
-     */
+    /** Stops the server. Safe to call more than once, only the first call does anything. */
     public final void stop() {
         if (!stopped.compareAndSet(false, true)) return;
         final Console session = consoleSession;
@@ -232,25 +213,19 @@ public abstract class PyroServer {
         log.info("{} stopped{}", name, startedAt == 0 ? "" : " after " + uptime());
     }
 
-    /**
-     * How long the server has been running, as {@code h:mm:ss}.
-     */
+    /** How long the server has been running, as {@code h:mm:ss}. */
     private String uptime() {
         final Duration up = Duration.ofNanos(System.nanoTime() - startedAt);
         return String.format("%d:%02d:%02d", up.toHours(), up.toMinutesPart(), up.toSecondsPart());
     }
 
-    /**
-     * The environment variable {@code key}, or {@code fallback} when unset or blank.
-     */
+    /** The environment variable {@code key}, or {@code fallback} when unset or blank. */
     protected String env(String key, String fallback) {
         final String value = System.getenv(key);
         return value == null || value.isBlank() ? fallback : value.trim();
     }
 
-    /**
-     * What the built-in commands ask the server.
-     */
+    /** What the built-in commands ask the server. */
     private final class Facts implements ServerCommands.Server {
         @Override
         public String name() {

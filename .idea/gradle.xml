@@ -24,9 +24,9 @@
             <option value="$PROJECT_DIR$/core/api" />
             <option value="$PROJECT_DIR$/core/internal" />
             <option value="$PROJECT_DIR$/lobby" />
-            <option value="$PROJECT_DIR$/mmorpg" />
+            <option value="$PROJECT_DIR$/beta" />
             <option value="$PROJECT_DIR$/proxy-plugin" />
-            <option value="$PROJECT_DIR$/skyblock" />
+            <option value="$PROJECT_DIR$/alpha" />
           </set>
         </option>
         <option name="myGradleHome" value="/usr/share/java/gradle" />
