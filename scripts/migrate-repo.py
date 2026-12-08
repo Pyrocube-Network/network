@@ -29,7 +29,7 @@ def main():
     run(["gh", "auth", "status"])
     run(["gh", "auth", "setup-git"])
 
-    # Limpia cualquier regla rota de insteadOf que cause 'github.comPyrocube-Network'
+    # Limpia cualquier regla rota de insteadOf que cause 'https://github.com'
     subprocess.run(
         ["git", "config", "--global", "--remove-section", "url.https://github.com"],
         stdout=subprocess.DEVNULL,
@@ -61,7 +61,7 @@ def main():
     for mod in MODULES:
         print(f"--> Extrayendo historial de: {mod}")
         split_branch = f"split-{mod}"
-        target_url = f"https://github.com{ORG}/{mod}.git"
+        target_url = f"https://https://github.com{ORG}/{mod}.git"
 
         run(["git", "subtree", "split", "-P", mod, "-b", split_branch], cwd=WORK_DIR)
         run(["git", "push", target_url, f"{split_branch}:main"], cwd=WORK_DIR)
@@ -74,7 +74,7 @@ def main():
     print("\n=== 5. Añadiendo los repositorios como Git Submodules ===")
     for mod in MODULES:
         print(f"--> Añadiendo submódulo: {mod}")
-        target_url = f"https://github.com{ORG}/{mod}.git"
+        target_url = f"https://https://github.com{ORG}/{mod}.git"
         run(["git", "submodule", "add", "-b", "main", target_url, mod], cwd=WORK_DIR)
 
     run(["git", "submodule", "foreach", "git checkout main"], cwd=WORK_DIR)
