@@ -9,5 +9,12 @@
   </component>
   <component name="VcsDirectoryMappings">
     <mapping directory="" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/alpha" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/beta" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/core" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/docs" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/lobby" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/proxy-plugin" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/sandbox" vcs="Git" />
   </component>
 </project>

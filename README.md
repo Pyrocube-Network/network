@@ -16,6 +16,50 @@ lobby / alpha / beta / sandbox ──compile──▶ core:api ◀──implemen
                                └──runtime──▶ core:internal
 ```
 
+## Repository Structure & Git Workflow
+
+This repository orchestrates the entire Pyrocube network using **Git Submodules**. Each module lives in its own repository under `Pyrocube-Network`:
+
+- `core` (`core:api` & `core:internal`)
+- `lobby`, `alpha`, `beta`, `sandbox`
+- `proxy-plugin`
+- `docs`
+
+### Cloning the Project
+
+Always clone with `--recurse-submodules` on the `dev` branch:
+
+```bash
+git clone --recurse-submodules -b dev https://github.com
+cd network
+git submodule foreach 'git checkout dev'
+```
+
+If you already cloned the repository without submodules, initialize them with:
+
+```bash
+git submodule update --init --recursive
+git submodule foreach 'git checkout dev'
+```
+
+### Development Rules (`dev` branch)
+
+1. **Never commit directly to `main`.** All development happens on the **`dev`** branch (or feature branches created from `dev`) in both the root repository and each submodule.
+2. **Avoid Detached HEAD:** Before editing files in a submodule, ensure it is checked out on `dev`:
+   ```bash
+   git submodule foreach 'git checkout dev'
+   ```
+3. **Committing changes:**
+   - Commit and push your changes inside the modified submodule(s) to `origin/dev` first.
+   - Then commit and push the updated submodule pointer in the root `network` repository on `dev`.
+4. **Pulling the latest changes across all modules:**
+   ```bash
+   git pull origin dev
+   git submodule update --remote --merge
+   ```
+
+
+
 ## Quick start
 
 You need a JDK 25 (Gradle finds it, or use `JAVA_HOME`). Nothing else is installed: the build runs through
