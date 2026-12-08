@@ -1,28 +1,28 @@
 [submodule "core"]
 	path = core
 	url = https://github.com/Pyrocube-Network/core.git
-	branch = main
+	branch = dev
 [submodule "lobby"]
 	path = lobby
 	url = https://github.com/Pyrocube-Network/lobby.git
-	branch = main
+	branch = dev
 [submodule "alpha"]
 	path = alpha
 	url = https://github.com/Pyrocube-Network/alpha.git
-	branch = main
+	branch = dev
 [submodule "beta"]
 	path = beta
 	url = https://github.com/Pyrocube-Network/beta.git
-	branch = main
+	branch = dev
 [submodule "sandbox"]
 	path = sandbox
 	url = https://github.com/Pyrocube-Network/sandbox.git
-	branch = main
+	branch = dev
 [submodule "proxy-plugin"]
 	path = proxy-plugin
 	url = https://github.com/Pyrocube-Network/proxy-plugin.git
-	branch = main
+	branch = dev
 [submodule "docs"]
 	path = docs
 	url = https://github.com/Pyrocube-Network/docs.git
-	branch = main
+	branch = dev
